@@ -275,7 +275,7 @@ button,select,textarea,input{font:inherit;color:inherit}
 .rdb:hover:not(:disabled){background:rgba(255,255,255,.1)}
 .rdb:disabled{opacity:.35;cursor:default}
 #rFrame{flex:1;display:flex;min-height:0}#rFrame iframe{flex:1;border:0;width:100%;height:100%;background:#2a2a27}
-#rSave{font:500 13px Inter,sans-serif;color:#c9c8c0;white-space:nowrap}
+#rSave{font:500 13px Inter,sans-serif;color:#c9c8c0;white-space:nowrap;background:none;border:0;padding:6px 10px;border-radius:999px;cursor:default}#rSave.warn{color:#2a2a27;background:#efeee8;cursor:pointer}
 #rMsg[hidden]{display:none}#rMsg{position:absolute;inset:60px 0 0;display:grid;place-items:center}
 #rCv{margin:auto;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #rMsg{margin:auto;font:500 15px Inter,sans-serif;color:#c9c8c0}
@@ -314,7 +314,7 @@ button,select,textarea,input{font:inherit;color:inherit}
 </div>
 
 <div class="rdm" id="rdM" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
-  <div class="rdh"><button type="button" class="rdb" id="rClose" aria-label="Back to the shelf" title="Back to the shelf (Esc)">←</button><h2 id="rTitle"></h2><span id="rSave" aria-live="polite"></span></div>
+  <div class="rdh"><button type="button" class="rdb" id="rClose" aria-label="Back to the shelf" title="Back to the shelf (Esc)">←</button><h2 id="rTitle"></h2><button type="button" id="rSave" aria-live="polite"></button></div>
   <div id="rFrame"></div><p id="rMsg" hidden></p>
 </div>
 <div id="toast" hidden role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
@@ -1287,6 +1287,7 @@ async function openReader(i){
   openPdf({title:b.title,data,page:b.page||1,highlights:b.hl||[],
     onPage:n=>{const x=bookById(id);if(x&&x.page!==n){x.page=n;save()}},
     onHighlights:l=>{const x=bookById(id);if(x){x.hl=l;save()}},
+    onGesture:()=>lib.gesture(),
     onClose:()=>{reading=null;hide('#rdM');lib.flush();const x=books.findIndex(q=>q.id===id);if(x>=0&&selMesh&&selMesh.userData.idx===x)open(selMesh)}});
 }
 function closeReader(){if(readerOpen())closePdf();else{reading=null;hide('#rdM')}}
@@ -1429,7 +1430,7 @@ function openMenu(){menu.textContent='';const h=document.createElement('div');h.
     const sw=document.createElement('span');sw.className='wsw';sw.style.background=a[0];b.append(sw,name);
     b.onclick=()=>{setWood(k);menu.querySelectorAll('[data-wood]').forEach(x=>x.setAttribute('aria-checked',x.dataset.wood===k))};menu.append(b)});
   const sep=document.createElement('div');sep.className='msep';const h2=document.createElement('div');h2.className='mh';h2.textContent='Library';menu.append(sep,h2);
-  [['Import a Goodreads export',()=>{closeMenu(true);pickGR()}],['Import a shelf file',()=>{closeMenu(true);show('#impM')}],['Export a shelf file',()=>{closeMenu(true);exportShelf()}],['Clear the shelf',()=>{closeMenu(true);clearShelf()}],...(lib.mode==='drive'?[[lib.signedIn()?'Sign out of Google':'Sign in to Google',()=>{closeMenu(true);if(lib.signedIn()){lib.signOut();gate(true)}else signIn()}]]:[])].forEach(([t,fn])=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=t;b.onclick=fn;menu.append(b)});
+  [['Import a Goodreads export',()=>{closeMenu(true);pickGR()}],['Import a shelf file',()=>{closeMenu(true);show('#impM')}],['Export a shelf file',()=>{closeMenu(true);exportShelf()}],['Clear the shelf',()=>{closeMenu(true);clearShelf()}],...(lib.mode==='drive'?[[lib.signedIn()?'Sign out of Google':'Sign in to Google',()=>{closeMenu(true);if(lib.signedIn()){lib.signOut().then(ok=>{if(ok)location.reload();else{gate(true);toast('Signed out. Some changes had not synced yet, so they are kept on this device.')}})}else signIn()}]]:[])].forEach(([t,fn])=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=t;b.onclick=fn;menu.append(b)});
   menu.hidden=false;sb.setAttribute('aria-expanded','true');(menu.querySelector('[aria-checked=true]')||menu.querySelector('button')).focus()}
 function closeMenu(refocus){menu.hidden=true;sb.setAttribute('aria-expanded','false');if(refocus)sb.focus()}
 sb.onclick=()=>menu.hidden?openMenu():closeMenu();
@@ -1479,12 +1480,13 @@ $('#impF').onsubmit=e=>{e.preventDefault();const t=$('#impText').value.trim();if
 
 /* ---------- Google sign-in and the sync chip ---------- */
 const SYNC={saving:'Saving…',saved:'Saved to Drive',offline:'Offline · will sync',error:'Sync problem · retry',signin:'Sign in to sync'};
-lib.onStatus(s=>{const c=$('#sync');if(lib.mode!=='drive'){c.hidden=true;return}c.hidden=false;c.textContent=SYNC[s]||s;c.classList.toggle('warn',s==='signin'||s==='error');$('#rSave').textContent=s==='saving'?'Saving…':s==='saved'?'Saved':s==='signin'?'Not syncing: sign in again':s==='offline'?'Offline':''});
+lib.onStatus(s=>{const c=$('#sync');if(lib.mode!=='drive'){c.hidden=true;return}c.hidden=false;c.textContent=SYNC[s]||s;c.classList.toggle('warn',s==='signin'||s==='error');const rs=$('#rSave');rs.textContent=s==='saving'?'Saving…':s==='saved'?'Saved':s==='signin'?'Not syncing · sign in again':s==='offline'?'Offline · will sync':s==='error'?'Sync problem · retrying':'';rs.classList.toggle('warn',s==='signin')});
+$('#rSave').onclick=()=>{if(lib.getStatus()==='signin')signIn()};
 async function signIn(){const m=$('#gateMsg');m.textContent='';try{await lib.signIn();gate(false)}catch(e){m.textContent=String(e&&e.message||'Sign-in did not finish.')+' Please try again.'}}
 $('#sync').onclick=()=>{const s=lib.getStatus();if(s==='signin')signIn();else lib.flush()};
 $('#gateBtn').onclick=signIn;
 function gate(on){$('#gate').hidden=!on}
-document.addEventListener('pointerdown',()=>lib.gesture(),true);
+document.addEventListener('click',()=>lib.gesture(),true);
 let started=false;
 lib.onRemoteChange(list=>{const was=books.length;books=list.map(clean);if(!was)pickFilt();if(!started)return;const i=selIdx();build();if(i!=null&&byIdx(i))open(byIdx(i))});
 $('#localNote').hidden=lib.mode!=='local';

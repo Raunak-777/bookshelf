@@ -86,9 +86,11 @@ export function openReader(o) {
     bus.on('pagechanging', ({ pageNumber }) => {
       if (pageNumber && pageNumber !== lastPage) { lastPage = pageNumber; o.onPage?.(pageNumber) }
     });
-    for (const ev of ['annotationeditorstateschanged', 'switchannotationeditormode', 'editingaction'])
+    for (const ev of ['editingstateschanged', 'annotationeditormodechanged', 'switchannotationeditormode'])
       bus.on(ev, () => { clearTimeout(checkHL.t); checkHL.t = setTimeout(checkHL, 600) });
     timer = setInterval(checkHL, 4000);
+    // clicks while reading also keep the Google sign-in fresh
+    if (o.onGesture) w.addEventListener('click', o.onGesture, true);
     // keyboard: Esc in the viewer (with nothing selected) goes back to the shelf
     w.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !w.document.querySelector('.editToolbar, #findbar:not(.hidden), dialog[open]') && !app.pdfViewer?.annotationEditorUIManager?.hasSelection) close();

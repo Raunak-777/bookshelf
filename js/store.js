@@ -204,7 +204,7 @@ async function pushRemote(d) {
 }
 
 /* ---------- syncing ---------- */
-let dirty = false, pushT = 0, syncing = null, ready = false;
+let dirty = false, pushT = 0, syncing = null, ready = false, saveGen = 0, failures = 0;
 
 async function sync() {
   if (mode !== 'drive' || !ready) return;
@@ -214,21 +214,27 @@ async function sync() {
       setStatus('saving');
       await findOrCreateFolder();
       const v = await remoteVersion();
-      let changedByOthers = false;
+      let needPush = dirty || !dataId;
       if (v && v !== dataVersion) {
         const remote = await pullRemote();
         const merged = merge(doc, remote);
-        changedByOthers = !same(merged.books, doc.books);
-        doc = merged;
+        // someone else's change: hand it to the app straight away (before any other await),
+        // so the app never saves an out-of-date list over it
+        if (!same(merged.books, doc.books)) { doc = merged; snapshot(); changeFn(doc.books) } else doc = merged;
+        if (!remote || !same(doc, remote)) needPush = true;
       }
-      if (dirty || !dataId) { dirty = false; await pushRemote(doc) }
+      if (needPush) {
+        const gen = saveGen;
+        await pushRemote(doc);
+        if (gen === saveGen) dirty = false; // a save that came in during the upload goes next time
+      }
       await kvSet('doc', doc); await kvSet('dirty', dirty); await kvSet('dataVersion', dataVersion);
-      if (changedByOthers) { snapshot(); changeFn(doc.books) }
+      failures = 0;
       setStatus(dirty ? 'saving' : 'saved');
     } catch (e) {
-      if (!(e instanceof AuthError)) { console.warn(e); setStatus(navigator.onLine ? 'error' : 'offline') }
+      if (!(e instanceof AuthError)) { console.warn(e); failures++; setStatus(navigator.onLine ? 'error' : 'offline') }
     } finally { syncing = null }
-    if (dirty) schedule(1500);
+    if (dirty && status !== 'signin') schedule(failures ? Math.min(60000, 5000 * failures) : 1500);
   })();
   return syncing;
 }
@@ -264,9 +270,9 @@ async function connect() {
     const merged = merge(doc, remote);
     const changed = !same(merged.books, doc.books);
     doc = merged;
-    if (!remote || !same(merged, remote)) dirty = true;
+    if (changed) { snapshot(); changeFn(doc.books) } // before any await: see sync()
+    if (!remote || !same(merged, remote)) { dirty = true; saveGen++ }
     await kvSet('doc', doc);
-    if (changed) { snapshot(); changeFn(doc.books) }
     await sync();
   } catch (e) {
     if (!(e instanceof AuthError)) { console.warn(e); setStatus('error') }
@@ -285,12 +291,18 @@ export function gesture() {
   if (mode !== 'drive' || !tokenClient || pendingToken) return;
   if (token && tokenExp - now() < 8 * 60000) requestToken().catch(() => {});
 }
-export function signOut() {
-  if (mode !== 'drive') return;
+// signs out and, when everything has reached Drive, removes the shelf and cached PDFs from this device.
+// Returns false (and keeps them) when there are changes that haven't synced yet.
+export async function signOut() {
+  if (mode !== 'drive') return true;
+  if (dirty && tokenValid()) await sync();
+  const clean = !dirty;
   try { if (token) google.accounts.oauth2.revoke(token, () => {}) } catch (e) {}
   token = null; tokenExp = 0; ready = false;
   try { localStorage.removeItem('bk-token'); localStorage.removeItem('bk-consented') } catch (e) {}
+  if (clean) { await idb('kv', 'clear').catch(() => {}); await idb('files', 'clear').catch(() => {}) }
   setStatus('signin');
+  return clean;
 }
 export const signedIn = () => mode === 'local' || tokenValid();
 
@@ -301,7 +313,7 @@ export function saveBooks(books) {
   books.forEach((b, i) => b.t = doc.books[i].t);
   snapshot();
   kvSet('doc', doc);
-  if (mode === 'drive') { dirty = true; kvSet('dirty', true); setStatus('saving'); schedule(1200) }
+  if (mode === 'drive') { dirty = true; saveGen++; kvSet('dirty', true); if (status !== 'signin') { setStatus('saving'); schedule(1200) } }
 }
 export function flush() { if (mode === 'drive' && dirty) { clearTimeout(pushT); return sync() } }
 
