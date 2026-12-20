@@ -70,7 +70,7 @@ button,select,textarea,input{font:inherit;color:inherit}
     <button class="ib" id="grBtn" aria-label="Import from Goodreads" title="Import from Goodreads (library export CSV)">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
-    <input type="file" id="grFile" accept=".csv,text/csv" hidden>
+    <input type="file" id="grFile" accept=".csv,text/csv" hidden><input type="file" id="dirFile" webkitdirectory multiple hidden>
     <button class="ib add" id="addBtn" aria-label="Add a book" title="Add a book">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
     </button>
@@ -216,6 +216,7 @@ button,select,textarea,input{font:inherit;color:inherit}
           <div><label for="fAuthor">Author</label><input id="fAuthor" autocomplete="off"></div>
           <div><label for="fPages">Pages</label><input id="fPages" inputmode="numeric" autocomplete="off"></div>
         </div>
+        <div><label for="fRec">Recommended by</label><input id="fRec" autocomplete="off" placeholder="Who suggested this book?"></div>
         <div class="coverCard" id="coverCard">
           <span class="mini"><canvas id="fMini" aria-hidden="true"></canvas></span>
           <div class="ccR">
@@ -389,6 +390,8 @@ body{font-size:15px}
 .sheet h2{font-size:44px;letter-spacing:-.01em;margin-top:-4px}
 .sheet label,.lab{font-size:12px;font-weight:500;color:#6b6a64;margin-bottom:6px}
 .sheet input:not([type=radio]),.sheet textarea{border:0;border-bottom:1px solid rgba(30,30,28,.3);border-radius:0;background:transparent;padding:6px 0 8px;color:var(--char)}
+.sheet #fRec{font:400 20px/1.2 "Instrument Serif",Georgia,serif}
+#card dl{grid-template-columns:auto 1fr!important}#card dt{padding-right:16px!important}
 .sheet #fTitle,.sheet #fAuthor{font:400 24px/1.2 "Instrument Serif",Georgia,serif}
 .sheet textarea{border:1px solid rgba(30,30,28,.2);border-radius:12px;padding:12px 14px;background:#f7f6f1}
 .sheet input:focus-visible,.sheet textarea:focus-visible{outline:0;border-color:var(--char)}
@@ -697,7 +700,7 @@ function mergeList(list){
     else{books.push(clean(g));const n=books.length-1;idx.set(bkey(books[n]),n);added++}});
   commit();toast(`Goodreads: ${added} added, ${updated} updated`,()=>{books=before.map(clean);commit()});
 }
-function clean(b){return{title:String(b.title||'Untitled').slice(0,200),author:String(b.author||'').slice(0,200),pages:b.pages>0?Math.round(b.pages):null,status:STATUS[b.status]?b.status:'want',rating:Math.max(0,Math.min(5,b.rating|0)),review:String(b.review||'').slice(0,4000),cover:b.cover>=0&&b.cover<13?b.cover|0:-1,v:b.v|0,col:b.col>=0?b.col|0:-1,font:b.font>=0&&b.font<14?b.font|0:-1,motif:b.motif>=0&&b.motif<12?b.motif|0:-1,scn:b.scn>=0&&b.scn<8?b.scn|0:-1,finish:FINISH.includes(b.finish)?b.finish:'',gr:/^\d{1,15}$/.test(b.gr||'')?b.gr:'',img:b.img==='none'||/^[A-Za-z0-9_-]{8,80}$/.test(b.img||'')?b.img:'',pdf:/^[A-Za-z0-9_-]{8,80}$/.test(b.pdf||'')?b.pdf:'',pdfName:String(b.pdfName||'').slice(0,200),page:b.page>0?b.page|0:0,hl:Array.isArray(b.hl)?b.hl.filter(x=>x&&typeof x==='object').slice(0,5000):[],id:/^[A-Za-z0-9_-]{6,40}$/.test(b.id||'')?b.id:newId(),t:b.t&&typeof b.t==='object'?{m:+b.t.m||0,p:+b.t.p||0,h:+b.t.h||0}:undefined}}
+function clean(b){return{title:String(b.title||'Untitled').slice(0,200),author:String(b.author||'').slice(0,200),pages:b.pages>0?Math.round(b.pages):null,status:STATUS[b.status]?b.status:'want',rating:Math.max(0,Math.min(5,b.rating|0)),review:String(b.review||'').slice(0,4000),cover:b.cover>=0&&b.cover<13?b.cover|0:-1,v:b.v|0,col:b.col>=0?b.col|0:-1,font:b.font>=0&&b.font<14?b.font|0:-1,motif:b.motif>=0&&b.motif<12?b.motif|0:-1,scn:b.scn>=0&&b.scn<8?b.scn|0:-1,finish:FINISH.includes(b.finish)?b.finish:'',gr:/^\d{1,15}$/.test(b.gr||'')?b.gr:'',img:b.img==='none'||/^[A-Za-z0-9_-]{8,80}$/.test(b.img||'')?b.img:'',pdf:/^[A-Za-z0-9_-]{8,80}$/.test(b.pdf||'')?b.pdf:'',pdfName:String(b.pdfName||'').slice(0,200),rec:String(b.rec||'').slice(0,200),src:/^[a-f0-9]{32}$/.test(b.src||'')?b.src:'',page:b.page>0?b.page|0:0,hl:Array.isArray(b.hl)?b.hl.filter(x=>x&&typeof x==='object').slice(0,5000):[],id:/^[A-Za-z0-9_-]{6,40}$/.test(b.id||'')?b.id:newId(),t:b.t&&typeof b.t==='object'?{m:+b.t.m||0,p:+b.t.p||0,h:+b.t.h||0}:undefined}}
 const newId=()=>'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* ---------- deterministic look ---------- */
@@ -1234,7 +1237,7 @@ let tipFor=null;
 // a little library card under the cursor: title, author, status, and for read books the stars and a line of the review
 function fillTip(m){
   const b=books[m.userData.idx],s=spec(b),el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
-  tip.textContent='';const meta=el('div','tm');tip.append(meta,el('b',null,b.title));const sub=[b.author,b.pages?b.pages+' pages':''].filter(Boolean).join(' · ');if(sub)tip.append(el('i',null,sub));
+  tip.textContent='';const meta=el('div','tm');tip.append(meta,el('b',null,b.title));const sub=[b.author,b.pages?b.pages+' pages':''].filter(Boolean).join(' · ');if(sub)tip.append(el('i',null,sub));if(b.rec)tip.append(el('i',null,'Recommended by '+b.rec));
   meta.append(el('span','tc'+(b.status==='reading'?' now':''),STATUS[b.status]));
   // below the rule: your verdict, stars first, then a line of the review
   if(b.status==='read'&&(b.rating||b.review)){const ft=el('div','tf');tip.append(ft);
@@ -1262,7 +1265,7 @@ function open(m){
   const ci=$('#cImg'),src=coverSrc(b);ci.hidden=!src;if(src){ci.onerror=()=>{ci.hidden=true};ci.src=src;ci.alt='Cover of '+b.title}else ci.removeAttribute('src');
   const dl=$('#cMeta');dl.textContent='';
   const row=(k,v,sw)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;if(sw){const q=document.createElement('span');q.className='sw';q.style.background=sw;dd.append(q)}dd.append(v);dl.append(dt,dd)};
-  row('Pages',b.pages?String(b.pages):'Not given');row('Spine',SERIES[s.series],s.key);
+  if(b.rec)row('Recommended',b.rec);row('Pages',b.pages?String(b.pages):'Not given');row('Spine',SERIES[s.series],s.key);
   const rb=$('#cRead');rb.hidden=!b.pdf;rb.textContent=b.page>1?'Continue reading · page '+b.page:'Start reading';rb.onclick=()=>openReader(i);
   if(b.hl&&b.hl.length)row('Highlights',String(b.hl.length));
   $('#card').hidden=false;
@@ -1308,7 +1311,7 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('pointerdown',
 function openForm(i){
   editing=i==null?null:i;draft=clean(i==null?{status:'want'}:books[i]);
   $('#fHead').textContent=i==null?'Add a book':'Edit book';$('#fSave').textContent=i==null?'Add to shelf':'Save changes';$('#fDelete').hidden=i==null;
-  $('#fTitle').value=i==null?'':draft.title;$('#fAuthor').value=draft.author;$('#fPages').value=draft.pages||'';$('#fReview').value=draft.review;
+  $('#fTitle').value=i==null?'':draft.title;$('#fAuthor').value=draft.author;$('#fPages').value=draft.pages||'';$('#fRec').value=draft.rec||'';$('#fReview').value=draft.review;
   document.querySelectorAll('[name=st]').forEach(r=>r.checked=r.value===draft.status);
   syncRated();syncOc();syncPdf();drawStars();setDesign(false);drawCovers();show('#formM');setTimeout(()=>$('#fTitle').focus(),30);
 }
@@ -1405,7 +1408,7 @@ const fResetFn=()=>{Object.assign(draft,{v:0,cover:-1,col:-1,font:-1,motif:-1,sc
 $('#form').onsubmit=e=>{e.preventDefault();const title=$('#fTitle').value.trim();if(!title){$('#fTitle').focus();$('#fTitle').setAttribute('aria-invalid','true');return}
   $('#fTitle').removeAttribute('aria-invalid');
   const p=parseInt($('#fPages').value,10),st=document.querySelector('[name=st]:checked');
-  Object.assign(draft,{title,author:$('#fAuthor').value.trim(),pages:p>0?p:null,status:st?st.value:'want',review:$('#fReview').value.trim()});
+  Object.assign(draft,{title,author:$('#fAuthor').value.trim(),rec:$('#fRec').value.trim(),pages:p>0?p:null,status:st?st.value:'want',review:$('#fReview').value.trim()});
   let i=editing;if(i==null){books.push(clean(draft));i=books.length-1}else books[i]=clean(draft);
   $('#formM').hidden=true;commit(i);
 };
@@ -1430,7 +1433,7 @@ function openMenu(){menu.textContent='';const h=document.createElement('div');h.
     const sw=document.createElement('span');sw.className='wsw';sw.style.background=a[0];b.append(sw,name);
     b.onclick=()=>{setWood(k);menu.querySelectorAll('[data-wood]').forEach(x=>x.setAttribute('aria-checked',x.dataset.wood===k))};menu.append(b)});
   const sep=document.createElement('div');sep.className='msep';const h2=document.createElement('div');h2.className='mh';h2.textContent='Library';menu.append(sep,h2);
-  [['Import a Goodreads export',()=>{closeMenu(true);pickGR()}],['Import a shelf file',()=>{closeMenu(true);show('#impM')}],['Export a shelf file',()=>{closeMenu(true);exportShelf()}],['Clear the shelf',()=>{closeMenu(true);clearShelf()}],...(lib.mode==='drive'?[[lib.signedIn()?'Sign out of Google':'Sign in to Google',()=>{closeMenu(true);if(lib.signedIn()){lib.signOut().then(ok=>{if(ok)location.reload();else{gate(true);toast('Signed out. Some changes had not synced yet, so they are kept on this device.')}})}else signIn()}]]:[])].forEach(([t,fn])=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=t;b.onclick=fn;menu.append(b)});
+  [['Import a Goodreads export',()=>{closeMenu(true);pickGR()}],['Add books from a folder',()=>{closeMenu(true);pickFolder()}],['Import a shelf file',()=>{closeMenu(true);show('#impM')}],['Export a shelf file',()=>{closeMenu(true);exportShelf()}],['Clear the shelf',()=>{closeMenu(true);clearShelf()}],...(lib.mode==='drive'?[[lib.signedIn()?'Sign out of Google':'Sign in to Google',()=>{closeMenu(true);if(lib.signedIn()){lib.signOut().then(ok=>{if(ok)location.reload();else{gate(true);toast('Signed out. Some changes had not synced yet, so they are kept on this device.')}})}else signIn()}]]:[])].forEach(([t,fn])=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.textContent=t;b.onclick=fn;menu.append(b)});
   menu.hidden=false;sb.setAttribute('aria-expanded','true');(menu.querySelector('[aria-checked=true]')||menu.querySelector('button')).focus()}
 function closeMenu(refocus){menu.hidden=true;sb.setAttribute('aria-expanded','false');if(refocus)sb.focus()}
 sb.onclick=()=>menu.hidden?openMenu():closeMenu();
@@ -1477,6 +1480,37 @@ function importShelf(text){
 $('#impPick').onclick=()=>{const f=$('#impFile');f.value='';f.click()};
 $('#impFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)f.text().then(t=>{$('#impText').value=t})};
 $('#impF').onsubmit=e=>{e.preventDefault();const t=$('#impText').value.trim();if(!t){$('#impPick').focus();return}if(importShelf(t)){$('#impText').value='';hide('#impM')}};
+
+/* ---------- adding many books from a folder ---------- */
+function pickFolder(){if(lib.mode==='drive'&&!lib.signedIn()){toast('Sign in to Google first (top right).');return}const f=$('#dirFile');f.value='';f.click()}
+$('#dirFile').onchange=e=>{const fs=e.target.files;if(fs&&fs.length)importFolder([...fs])};
+let importing=false;
+async function importFolder(files){
+  if(importing)return;importing=true;
+  const rel=f=>(f.webkitRelativePath||f.name).split('/').slice(1).join('/')||f.name;
+  const byName=new Map(files.map(f=>[rel(f),f]));
+  const mf=files.find(f=>rel(f)==='bookshelf-import.json');let list;
+  if(mf){try{list=JSON.parse(await mf.text()).books||[]}catch(err){importing=false;toast('bookshelf-import.json could not be read.');return}}
+  else list=files.filter(f=>/\.pdf$/i.test(f.name)).map(f=>({title:f.name.replace(/\.pdf$/i,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim(),pdf:rel(f)}));
+  if(!list.length){importing=false;toast('No PDFs found in that folder.');return}
+  const key=b=>(b.title+'|'+(b.author||'')).toLowerCase(),have=new Set(books.map(key)),src=new Set(books.map(b=>b.src).filter(Boolean));
+  let added=0,skipped=0,failed=[];
+  for(let n=0;n<list.length;n++){const e=list[n];
+    if((e.src&&src.has(e.src))||have.has(key(e))){skipped++;continue}
+    const pf=byName.get(e.pdf);if(!pf){failed.push(e.title);continue}
+    const say=p=>toast(`Adding book ${n+1} of ${list.length}: ${e.title}${p!=null?' · '+Math.round(p*100)+'%':''}`);
+    try{say(0);
+      const pdf=await lib.putFile(pf.type==='application/pdf'?pf:new Blob([pf],{type:'application/pdf'}),{name:pf.name,onProgress:say});
+      let img='';const cf=e.cover&&byName.get(e.cover);
+      if(cf){try{img=await lib.putFile(cf,{name:'cover-'+e.title.slice(0,60)+'.jpg'});IMG.set(img,URL.createObjectURL(cf))}catch(err){img=''}}
+      books.push(clean({...e,pdf,pdfName:pf.name,img}));save();added++;have.add(key(e));if(e.src)src.add(e.src);
+    }catch(err){failed.push(e.title);if(lib.getStatus()==='signin'){toast('Google sign-in ran out. Sign in again (top right), then add the folder again: books already added are skipped.');break}}
+  }
+  importing=false;
+  if(added){filt='all';commit()}
+  toast(`Added ${added} book${added===1?'':'s'}`+(skipped?`, ${skipped} already on the shelf`:'')+(failed.length?`, ${failed.length} could not be added`:''));
+  if(failed.length)console.warn('Not added:',failed);
+}
 
 /* ---------- Google sign-in and the sync chip ---------- */
 const SYNC={saving:'Saving…',saved:'Saved to Drive',offline:'Offline · will sync',error:'Sync problem · retry',signin:'Sign in to sync'};
