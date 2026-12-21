@@ -97,6 +97,12 @@ button,select,textarea,input{font:inherit;color:inherit}
   background:linear-gradient(180deg,#f3dc95,#c99a3e 55%,#e9c56e);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 2px 4px rgba(0,0,0,.45);will-change:transform}
 .plate small{font:500 11px "IBM Plex Mono",monospace;letter-spacing:0;margin-left:8px;opacity:.75}
 </style>
+<div class="filts">
+  <div class="filt" id="filt" role="radiogroup" aria-label="Show on the shelf" hidden>
+    <button type="button" role="radio" data-f="read">Read <span></span></button><button type="button" role="radio" data-f="reading">Reading <span></span></button><button type="button" role="radio" data-f="want">To read <span></span></button><button type="button" role="radio" data-f="short">Short books to read <span></span></button><button type="button" role="radio" data-f="all">All <span></span></button>
+  </div>
+  <div class="filt cats" id="cats" role="radiogroup" aria-label="Category" hidden></div>
+</div>
 <main class="stage" id="stage" aria-label="3D bookshelf">
   <div id="loading">Binding your books…</div>
   <div id="empty" hidden><div class="emp">
@@ -109,9 +115,6 @@ button,select,textarea,input{font:inherit;color:inherit}
       <li>Import that file here. Shelves, ratings, reviews and page counts come across. Import again any time to sync.</li>
     </ol>
   </div></div>
-  <div class="filt" id="filt" role="radiogroup" aria-label="Show on the shelf" hidden>
-    <button type="button" role="radio" data-f="read">Read <span></span></button><button type="button" role="radio" data-f="reading">Reading <span></span></button><button type="button" role="radio" data-f="want">To read <span></span></button><button type="button" role="radio" data-f="short">Short books to read <span></span></button><button type="button" role="radio" data-f="all">All <span></span></button>
-  </div>
   <div id="fEmpty" hidden></div>
   <div id="plates"></div>
   <div id="tip"></div>
@@ -217,6 +220,7 @@ button,select,textarea,input{font:inherit;color:inherit}
           <div><label for="fPages">Pages</label><input id="fPages" inputmode="numeric" autocomplete="off"></div>
         </div>
         <div><label for="fRec">Recommended by</label><input id="fRec" autocomplete="off" placeholder="Who suggested this book?"></div>
+        <div><label for="fCat">Category</label><input id="fCat" list="catList" autocomplete="off" placeholder="Choose one or type a new one"><datalist id="catList"></datalist></div>
         <div class="coverCard" id="coverCard">
           <span class="mini"><canvas id="fMini" aria-hidden="true"></canvas></span>
           <div class="ccR">
@@ -390,7 +394,7 @@ body{font-size:15px}
 .sheet h2{font-size:44px;letter-spacing:-.01em;margin-top:-4px}
 .sheet label,.lab{font-size:12px;font-weight:500;color:#6b6a64;margin-bottom:6px}
 .sheet input:not([type=radio]),.sheet textarea{border:0;border-bottom:1px solid rgba(30,30,28,.3);border-radius:0;background:transparent;padding:6px 0 8px;color:var(--char)}
-.sheet #fRec{font:400 20px/1.2 "Instrument Serif",Georgia,serif}
+.sheet #fRec,.sheet #fCat{font:400 20px/1.2 "Instrument Serif",Georgia,serif}
 #card dl{grid-template-columns:auto 1fr!important}#card dt{padding-right:16px!important}
 .sheet #fTitle,.sheet #fAuthor{font:400 24px/1.2 "Instrument Serif",Georgia,serif}
 .sheet textarea{border:1px solid rgba(30,30,28,.2);border-radius:12px;padding:12px 14px;background:#f7f6f1}
@@ -642,6 +646,10 @@ canvas.th.pic{width:44px;height:44px;border-radius:8px;box-shadow:none}
 .filt button[aria-checked=true] span{color:rgba(239,238,232,.6)}
 #fEmpty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:400 30px "Instrument Serif",Georgia,serif;color:var(--mute);padding:20px;text-align:center}
 @media(max-width:600px){.filt button{padding:0 11px}}
+.filts{display:flex;flex-wrap:wrap;gap:8px;padding:10px max(3vw,16px);position:relative;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}
+.filts:not(:has(.filt:not([hidden]))){display:none}
+.filts .filt{position:static;max-width:100%;box-shadow:none;border:1px solid var(--line)}
+@media(max-width:600px){.filts{padding:8px 10px;gap:6px}}
 /* original covers */
 #cImg{display:block;width:120px;height:auto;max-height:180px;object-fit:contain;object-position:left;margin:0 0 16px;border-radius:3px;box-shadow:0 10px 24px rgba(0,0,0,.28)}
 #cImg[hidden]{display:none}
@@ -700,7 +708,7 @@ function mergeList(list){
     else{books.push(clean(g));const n=books.length-1;idx.set(bkey(books[n]),n);added++}});
   commit();toast(`Goodreads: ${added} added, ${updated} updated`,()=>{books=before.map(clean);commit()});
 }
-function clean(b){return{title:String(b.title||'Untitled').slice(0,200),author:String(b.author||'').slice(0,200),pages:b.pages>0?Math.round(b.pages):null,status:STATUS[b.status]?b.status:'want',rating:Math.max(0,Math.min(5,b.rating|0)),review:String(b.review||'').slice(0,4000),cover:b.cover>=0&&b.cover<13?b.cover|0:-1,v:b.v|0,col:b.col>=0?b.col|0:-1,font:b.font>=0&&b.font<14?b.font|0:-1,motif:b.motif>=0&&b.motif<12?b.motif|0:-1,scn:b.scn>=0&&b.scn<8?b.scn|0:-1,finish:FINISH.includes(b.finish)?b.finish:'',gr:/^\d{1,15}$/.test(b.gr||'')?b.gr:'',img:b.img==='none'||/^[A-Za-z0-9_-]{8,80}$/.test(b.img||'')?b.img:'',pdf:/^[A-Za-z0-9_-]{8,80}$/.test(b.pdf||'')?b.pdf:'',pdfName:String(b.pdfName||'').slice(0,200),rec:String(b.rec||'').slice(0,200),src:/^[a-f0-9]{32}$/.test(b.src||'')?b.src:'',page:b.page>0?b.page|0:0,hl:Array.isArray(b.hl)?b.hl.filter(x=>x&&typeof x==='object').slice(0,5000):[],id:/^[A-Za-z0-9_-]{6,40}$/.test(b.id||'')?b.id:newId(),t:b.t&&typeof b.t==='object'?{m:+b.t.m||0,p:+b.t.p||0,h:+b.t.h||0}:undefined}}
+function clean(b){return{title:String(b.title||'Untitled').slice(0,200),author:String(b.author||'').slice(0,200),pages:b.pages>0?Math.round(b.pages):null,status:STATUS[b.status]?b.status:'want',rating:Math.max(0,Math.min(5,b.rating|0)),review:String(b.review||'').slice(0,4000),cover:b.cover>=0&&b.cover<13?b.cover|0:-1,v:b.v|0,col:b.col>=0?b.col|0:-1,font:b.font>=0&&b.font<14?b.font|0:-1,motif:b.motif>=0&&b.motif<12?b.motif|0:-1,scn:b.scn>=0&&b.scn<8?b.scn|0:-1,finish:FINISH.includes(b.finish)?b.finish:'',gr:/^\d{1,15}$/.test(b.gr||'')?b.gr:'',img:b.img==='none'||/^[A-Za-z0-9_-]{8,80}$/.test(b.img||'')?b.img:'',pdf:/^[A-Za-z0-9_-]{8,80}$/.test(b.pdf||'')?b.pdf:'',pdfName:String(b.pdfName||'').slice(0,200),rec:String(b.rec||'').slice(0,200),cat:String(b.cat||'').trim().slice(0,40),src:/^[a-f0-9]{32}$/.test(b.src||'')?b.src:'',page:b.page>0?b.page|0:0,hl:Array.isArray(b.hl)?b.hl.filter(x=>x&&typeof x==='object').slice(0,5000):[],id:/^[A-Za-z0-9_-]{6,40}$/.test(b.id||'')?b.id:newId(),t:b.t&&typeof b.t==='object'?{m:+b.t.m||0,p:+b.t.p||0,h:+b.t.h||0}:undefined}}
 const newId=()=>'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* ---------- deterministic look ---------- */
@@ -1090,11 +1098,22 @@ const FILT={read:'Read',reading:'Reading',want:'To read',short:'Short books to r
 // short books to read: on the to-read list and under 250 pages (books with no page count are left out)
 const isShort=b=>b.status==='want'&&b.pages>0&&b.pages<250;
 const inFilt=(b,f)=>f==='all'||(f==='short'?isShort(b):b.status===f);
-const shown=b=>inFilt(b,filt);
-function renderFilt(){const bar=$('#filt');bar.hidden=!books.length;
+const CATS=['Fundamental','Technical','Systematic','Options','Chess','Business & mindset'];
+let catF='';
+const inCat=b=>!catF||b.cat===catF;
+// the categories in use, in a fixed order, then any you made up yourself
+function catNames(all){const used=new Set(books.map(b=>b.cat).filter(Boolean)),own=[...used].filter(c=>!CATS.includes(c)).sort((a,b)=>a.localeCompare(b));return[...CATS.filter(c=>all||used.has(c)),...own]}
+const shown=b=>inFilt(b,filt)&&inCat(b);
+function renderCats(){const bar=$('#cats'),names=catNames();if(catF&&!names.includes(catF))catF='';bar.hidden=!names.length;
+  const at=bar.scrollLeft;bar.replaceChildren(...['',...names].map(c=>{const b=document.createElement('button'),n=document.createElement('span');b.type='button';b.dataset.c=c;b.setAttribute('role','radio');b.setAttribute('aria-checked',c===catF);b.tabIndex=c===catF?0:-1;
+    n.textContent=books.filter(x=>inFilt(x,filt)&&(!c||x.cat===c)).length;b.append((c||'All categories')+' ',n);return b}));bar.scrollLeft=at}
+function setCat(c){catF=c;close();build();const b=$('#cats [aria-checked=true]');if(b){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest',inline:'nearest'})}}
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.c!==catF)setCat(b.dataset.c)});
+$('#cats').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;e.preventDefault();const k=['',...catNames()];setCat(k[(k.indexOf(catF)+(e.key==='ArrowRight'?1:k.length-1))%k.length])});
+function renderFilt(){renderCats();const bar=$('#filt');bar.hidden=!books.length;
   bar.querySelectorAll('button').forEach(b=>{const f=b.dataset.f;b.setAttribute('aria-checked',f===filt);b.tabIndex=f===filt?0:-1;
-    b.querySelector('span').textContent=books.filter(x=>inFilt(x,f)).length});
-  const none=books.length&&!books.some(shown);$('#fEmpty').hidden=!none;if(none)$('#fEmpty').textContent=filt==='read'?'No books marked as read yet.':filt==='reading'?'Nothing in progress right now.':filt==='short'?'No to-read books under 250 pages.':'Nothing on the to-read list.'}
+    b.querySelector('span').textContent=books.filter(x=>inFilt(x,f)&&inCat(x)).length});
+  const none=books.length&&!books.some(shown);$('#fEmpty').hidden=!none;if(none)$('#fEmpty').textContent=catF?`No ${catF} books here.`:filt==='read'?'No books marked as read yet.':filt==='reading'?'Nothing in progress right now.':filt==='short'?'No to-read books under 250 pages.':'Nothing on the to-read list.'}
 $('#filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.f===filt)return;filt=b.dataset.f;close();build()});
 $('#filt').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;e.preventDefault();const k=Object.keys(FILT),i=k.indexOf(filt),n=k[(i+(e.key==='ArrowRight'?1:k.length-1))%k.length];filt=n;close();build();$(`#filt [data-f="${n}"]`).focus()});
 function groups(){
@@ -1225,7 +1244,7 @@ let rt=0;const ro=new ResizeObserver(()=>{fit();clearTimeout(rt);rt=setTimeout((
 function save(){lib.saveBooks(books)}
 const bookById=id=>books.find(b=>b.id===id);
 // a book you just added or edited is always shown: switch to its shelf if the filter hides it
-function commit(reopen){save();if(reopen!=null&&books[reopen]&&!shown(books[reopen]))filt=books[reopen].status;build();if(reopen!=null)open(byIdx(reopen))}
+function commit(reopen){save();if(reopen!=null&&books[reopen]&&!shown(books[reopen])){if(!inFilt(books[reopen],filt))filt=books[reopen].status;if(!inCat(books[reopen]))catF=''}build();if(reopen!=null)open(byIdx(reopen))}
 
 /* ---------- picking books on the shelf ---------- */
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=$('#tip'),cv=renderer.domElement;let down=null;
@@ -1265,7 +1284,7 @@ function open(m){
   const ci=$('#cImg'),src=coverSrc(b);ci.hidden=!src;if(src){ci.onerror=()=>{ci.hidden=true};ci.src=src;ci.alt='Cover of '+b.title}else ci.removeAttribute('src');
   const dl=$('#cMeta');dl.textContent='';
   const row=(k,v,sw)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;if(sw){const q=document.createElement('span');q.className='sw';q.style.background=sw;dd.append(q)}dd.append(v);dl.append(dt,dd)};
-  if(b.rec)row('Recommended',b.rec);row('Pages',b.pages?String(b.pages):'Not given');row('Spine',SERIES[s.series],s.key);
+  if(b.cat)row('Category',b.cat);if(b.rec)row('Recommended',b.rec);row('Pages',b.pages?String(b.pages):'Not given');row('Spine',SERIES[s.series],s.key);
   const rb=$('#cRead');rb.hidden=!b.pdf;rb.textContent=b.page>1?'Continue reading · page '+b.page:'Start reading';rb.onclick=()=>openReader(i);
   if(b.hl&&b.hl.length)row('Highlights',String(b.hl.length));
   $('#card').hidden=false;
@@ -1311,7 +1330,7 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('pointerdown',
 function openForm(i){
   editing=i==null?null:i;draft=clean(i==null?{status:'want'}:books[i]);
   $('#fHead').textContent=i==null?'Add a book':'Edit book';$('#fSave').textContent=i==null?'Add to shelf':'Save changes';$('#fDelete').hidden=i==null;
-  $('#fTitle').value=i==null?'':draft.title;$('#fAuthor').value=draft.author;$('#fPages').value=draft.pages||'';$('#fRec').value=draft.rec||'';$('#fReview').value=draft.review;
+  $('#fTitle').value=i==null?'':draft.title;$('#fAuthor').value=draft.author;$('#fPages').value=draft.pages||'';$('#fRec').value=draft.rec||'';$('#fCat').value=draft.cat||'';$('#catList').replaceChildren(...catNames(true).map(c=>new Option(c,c)));$('#fReview').value=draft.review;
   document.querySelectorAll('[name=st]').forEach(r=>r.checked=r.value===draft.status);
   syncRated();syncOc();syncPdf();drawStars();setDesign(false);drawCovers();show('#formM');setTimeout(()=>$('#fTitle').focus(),30);
 }
@@ -1408,7 +1427,7 @@ const fResetFn=()=>{Object.assign(draft,{v:0,cover:-1,col:-1,font:-1,motif:-1,sc
 $('#form').onsubmit=e=>{e.preventDefault();const title=$('#fTitle').value.trim();if(!title){$('#fTitle').focus();$('#fTitle').setAttribute('aria-invalid','true');return}
   $('#fTitle').removeAttribute('aria-invalid');
   const p=parseInt($('#fPages').value,10),st=document.querySelector('[name=st]:checked');
-  Object.assign(draft,{title,author:$('#fAuthor').value.trim(),rec:$('#fRec').value.trim(),pages:p>0?p:null,status:st?st.value:'want',review:$('#fReview').value.trim()});
+  Object.assign(draft,{title,author:$('#fAuthor').value.trim(),rec:$('#fRec').value.trim(),cat:$('#fCat').value.trim(),pages:p>0?p:null,status:st?st.value:'want',review:$('#fReview').value.trim()});
   let i=editing;if(i==null){books.push(clean(draft));i=books.length-1}else books[i]=clean(draft);
   $('#formM').hidden=true;commit(i);
 };
@@ -1494,9 +1513,9 @@ async function importFolder(files){
   else list=files.filter(f=>/\.pdf$/i.test(f.name)).map(f=>({title:f.name.replace(/\.pdf$/i,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim(),pdf:rel(f)}));
   if(!list.length){importing=false;toast('No PDFs found in that folder.');return}
   const key=b=>(b.title+'|'+(b.author||'')).toLowerCase(),have=new Set(books.map(key)),src=new Set(books.map(b=>b.src).filter(Boolean));
-  let added=0,skipped=0,failed=[];
+  let added=0,skipped=0,sorted=0,failed=[];
   for(let n=0;n<list.length;n++){const e=list[n];
-    if((e.src&&src.has(e.src))||have.has(key(e))){skipped++;continue}
+    if((e.src&&src.has(e.src))||have.has(key(e))){skipped++;const x=e.cat&&books.find(b=>(e.src&&b.src===e.src)||key(b)===key(e));if(x&&!x.cat){x.cat=clean(e).cat;sorted++}continue}
     const pf=byName.get(e.pdf);if(!pf){failed.push(e.title);continue}
     const say=p=>toast(`Adding book ${n+1} of ${list.length}: ${e.title}${p!=null?' · '+Math.round(p*100)+'%':''}`);
     try{say(0);
@@ -1507,8 +1526,8 @@ async function importFolder(files){
     }catch(err){failed.push(e.title);if(lib.getStatus()==='signin'){toast('Google sign-in ran out. Sign in again (top right), then add the folder again: books already added are skipped.');break}}
   }
   importing=false;
-  if(added){filt='all';commit()}
-  toast(`Added ${added} book${added===1?'':'s'}`+(skipped?`, ${skipped} already on the shelf`:'')+(failed.length?`, ${failed.length} could not be added`:''));
+  if(added){filt='all';catF=''}if(added||sorted)commit();
+  toast(`Added ${added} book${added===1?'':'s'}`+(skipped?`, ${skipped} already on the shelf`:'')+(sorted?`, ${sorted} sorted into categories`:'')+(failed.length?`, ${failed.length} could not be added`:''));
   if(failed.length)console.warn('Not added:',failed);
 }
 
