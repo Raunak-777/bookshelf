@@ -49,7 +49,7 @@ export const getStatus = () => status;
 const now = () => Date.now();
 const GROUPS = { p: ['page'], h: ['hl'] };
 const pick = (b, keys) => keys.map(k => JSON.stringify(b[k] ?? null)).join('|');
-const metaOf = b => { const { t, page, hl, ...rest } = b; return JSON.stringify(rest) };
+const metaOf = b => { const { t, page, hl, ...rest } = b; return JSON.stringify(Object.keys(rest).sort().map(k => [k, rest[k]])) };
 
 let doc = { v: 1, books: [], removed: {} };
 let snap = new Map(); // id -> {m,p,h} strings as last saved, to see what changed
@@ -361,6 +361,10 @@ export function getFile(id) {
   p.finally(() => inflight.delete(id));
   return p;
 }
+// how big a file is in Drive, without downloading it
+export async function fileSize(id) { return +(await (await api(`${API}/files/${id}?fields=size`)).json()).size }
+// small things kept on this device only, such as a picture of the page you're on
+export const cacheGet = kvGet, cacheSet = kvSet, cacheDel = k => idb('kv', 'delete', k).catch(() => {});
 export async function hasFile(id) { return !!(await idb('files', 'get', id).catch(() => null)) }
 // moves a file to the Drive bin (recoverable there for 30 days) and drops the cached copy
 export async function trashFile(id) {

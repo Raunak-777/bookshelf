@@ -1,6 +1,6 @@
 # My Bookshelf
 
-A private online library: a 3D bookshelf of your books. Click a book and its PDF opens at the page you last reached, on any device. Highlight as you read, and your page and highlights save to your own Google Drive.
+A private online library. It opens on the page you last reached, in the colour of that book's cover, with the rest of your books in piles below: each as thick as its page count, with a bookmark where you stopped. Highlight as you read, and your page and highlights save to your own Google Drive.
 
 - **Site:** static files on GitHub Pages. This repository holds code only, with no books or personal data.
 - **Storage:** your Google Drive (`My Bookshelf` folder). The site uses the narrow `drive.file` permission, so it can see only the files it created.
@@ -12,7 +12,8 @@ Setup: see [SETUP.md](SETUP.md).
 
 | Path | What it is |
 |---|---|
-| `index.html` | The 3D shelf (three.js), book card, add/edit form, Goodreads import |
+| `index.html`, `css/home.css` | The page and its look |
+| `js/app.js` | The home page: current page, piles, book panel, add/edit, imports |
 | `js/config.js` | Your Google client ID |
 | `js/store.js` | Google sign-in, Drive sync, local cache (IndexedDB), merging between devices |
 | `js/reader.js` | Opens the PDF.js viewer at the saved page; saves and restores highlights |

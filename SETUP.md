@@ -50,7 +50,7 @@ The client ID isn't a secret, so it's fine for it to be in a public repository. 
    - Tick the box that lets the site see its own Drive files, then continue.
 2. The site creates a **My Bookshelf** folder in your Drive.
 3. **Bring your books over from the Claude artifact:** in the artifact, open the menu (☰), choose **Export shelf file (for the new site)** and click **Copy text**. In the new site, open the menu, choose **Import a shelf file**, paste the text and click **Import**.
-4. **Re-attach your PDFs:** for each book, click the book, then the pencil (Edit book), then **Attach PDF**. The page you'd reached is kept.
+4. **Re-attach your PDFs:** for each book, click the book, then **Edit details**, then **Attach** next to PDF. The page you'd reached is kept.
 
 ## Part 5: Stop the weekly re-approval (once everything works)
 

@@ -34,8 +34,6 @@ export function openReader(o) {
   const box = document.getElementById('rdM');
   const frameWrap = document.getElementById('rFrame');
   document.getElementById('rTitle').textContent = o.title || '';
-  const status = document.getElementById('rSave');
-  status.textContent = '';
   box.hidden = false;
 
   const iframe = document.createElement('iframe');
@@ -63,9 +61,8 @@ export function openReader(o) {
     let list;
     try { list = collect(app) } catch (e) { return }
     const j = JSON.stringify(list);
-    if (j !== lastHL) { lastHL = j; o.onHighlights?.(list); flash('Highlights saved') }
+    if (j !== lastHL) { lastHL = j; o.onHighlights?.(list) }
   };
-  const flash = t => { status.textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => status.textContent = '', 1800) };
 
   iframe.addEventListener('load', async () => {
     const w = iframe.contentWindow;
@@ -83,6 +80,8 @@ export function openReader(o) {
       const n = Math.min(Math.max(1, o.page || 1), app.pagesCount || 1);
       app.pdfViewer.currentPageNumber = n;
     });
+    // the first page is on screen: the placeholder can go
+    let shown = false; bus.on('pagerendered', () => { if (!shown) { shown = true; o.onReady?.(app.pagesCount) } });
     bus.on('pagechanging', ({ pageNumber }) => {
       if (pageNumber && pageNumber !== lastPage) { lastPage = pageNumber; o.onPage?.(pageNumber) }
     });
@@ -100,7 +99,7 @@ export function openReader(o) {
       await app.open({ data, filename: (o.title || 'book') + '.pdf' });
     } catch (e) {
       console.error(e);
-      flash('Could not open this PDF');
+      if (!closed) o.onError?.(e);
     }
   }, { once: true });
 
