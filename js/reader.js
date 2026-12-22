@@ -5,6 +5,8 @@
 // - highlights: an array saved earlier by onHighlights
 // onPage(n) and onHighlights(list) are called whenever they change; on close both are flushed.
 
+import { readingClock } from './clock.js?v=4';
+
 const HIGHLIGHT = 9; // AnnotationEditorType.HIGHLIGHT in pdf.js
 const VIEWER = new URL('../viewer/web/viewer.html', import.meta.url).href;
 
@@ -41,7 +43,11 @@ export function openReader(o) {
   iframe.setAttribute('allow', 'clipboard-write');
   frameWrap.replaceChildren(iframe);
 
-  let app = null, lastPage = o.page || 1, lastHL = JSON.stringify(o.highlights || []), timer = null, closed = false;
+  let app = null, lastPage = o.page || 1, lastHL = JSON.stringify(o.highlights || []), timer = null, beat = null, closed = false;
+  const clock = readingClock({ page: lastPage, carry: o.carry || 0, onTime: (s, p, on) => o.onTime?.(s, p, on) });
+  const seen = () => { if (!shown || closed) return; document.hidden ? clock.stop() : clock.start() };
+  let shown = false;
+  document.addEventListener('visibilitychange', seen);
 
   const onLoaded = e => {
     if (e.detail?.source !== iframe.contentWindow) return;
@@ -81,13 +87,14 @@ export function openReader(o) {
       app.pdfViewer.currentPageNumber = n;
     });
     // the first page is on screen: the placeholder can go
-    let shown = false; bus.on('pagerendered', () => { if (!shown) { shown = true; o.onReady?.(app.pagesCount) } });
+    bus.on('pagerendered', () => { if (!shown && !closed) { shown = true; seen(); beat = setInterval(clock.tick, 10000); o.onReady?.(app.pagesCount) } });
     bus.on('pagechanging', ({ pageNumber }) => {
-      if (pageNumber && pageNumber !== lastPage) { lastPage = pageNumber; o.onPage?.(pageNumber) }
+      if (pageNumber && pageNumber !== lastPage) { lastPage = pageNumber; clock.turn(pageNumber, app.pdfViewer.spreadMode > 0); o.onPage?.(pageNumber) }
     });
     for (const ev of ['editingstateschanged', 'annotationeditormodechanged', 'switchannotationeditormode'])
       bus.on(ev, () => { clearTimeout(checkHL.t); checkHL.t = setTimeout(checkHL, 600) });
     timer = setInterval(checkHL, 4000);
+    for (const ev of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown', 'scroll']) w.addEventListener(ev, clock.active, { capture: true, passive: true });
     // clicks while reading also keep the Google sign-in fresh
     if (o.onGesture) w.addEventListener('click', o.onGesture, true);
     // keyboard: Esc in the viewer (with nothing selected) goes back to the shelf
@@ -109,15 +116,17 @@ export function openReader(o) {
     if (closed) return;
     closed = true;
     try { checkHL() } catch (e) {}
-    clearInterval(timer);
+    clock.stop();
+    clearInterval(timer); clearInterval(beat);
+    document.removeEventListener('visibilitychange', seen);
     document.removeEventListener('webviewerloaded', onLoaded);
     try { app?.close?.() } catch (e) {}
     frameWrap.replaceChildren();
     box.hidden = true;
     current = null;
-    o.onClose?.({ page: lastPage });
+    o.onClose?.({ page: lastPage, left: clock.left() });
   }
-  const flush = () => { try { checkHL() } catch (e) {} };
+  const flush = () => { clock.tick(); try { checkHL() } catch (e) {} };
   current = { close, flush };
   return current;
 }

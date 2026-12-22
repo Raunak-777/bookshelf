@@ -16,6 +16,7 @@ Setup: see [SETUP.md](SETUP.md).
 | `js/app.js` | The home page: current page, piles, book panel, add/edit, imports |
 | `js/config.js` | Your Google client ID |
 | `js/store.js` | Google sign-in, Drive sync, local cache (IndexedDB), merging between devices |
+| `js/clock.js` | Counts reading time (pauses when you stop) |
 | `js/reader.js` | Opens the PDF.js viewer at the saved page; saves and restores highlights |
 | `viewer/` | PDF.js 6.5.438 prebuilt viewer, unchanged |
 

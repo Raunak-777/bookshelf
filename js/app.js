@@ -1,6 +1,6 @@
 // The home page: the book you're in at the top, the rest in piles below.
-import * as lib from './store.js?v=3';
-import { openReader as openPdf, readerOpen, closeReader as closePdf, flushReader } from './reader.js?v=3';
+import * as lib from './store.js?v=4';
+import { openReader as openPdf, readerOpen, closeReader as closePdf, flushReader } from './reader.js?v=4';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
@@ -23,8 +23,14 @@ function clean(b) {
     t: b.t && typeof b.t === 'object' ? { m: +b.t.m || 0, p: +b.t.p || 0, h: +b.t.h || 0 } : undefined,
   };
   if (b.total > 0) c.total = b.total | 0; // pages in the PDF itself, known once it has been opened
+  const rt = cleanTime(b.rt); if (rt) c.rt = rt;
   for (const k of ['cover', 'v', 'col', 'font', 'motif', 'scn', 'finish']) if (b[k] !== undefined) c[k] = b[k]; // the old 3D shelf's settings
   return c;
+}
+function cleanTime(rt) {
+  const out = {};
+  if (rt && typeof rt === 'object') for (const d of Object.keys(rt).sort()) if (/^[a-z0-9]{4,12}$/.test(d)) for (const k of Object.keys(rt[d] || {}).sort()) if (/^\d{8}$/.test(k) && Array.isArray(rt[d][k])) (out[d] ??= {})[k] = [0, 1, 2].map(i => Math.max(0, Math.round(+rt[d][k][i] * 10) / 10 || 0));
+  return Object.keys(out).length ? out : null;
 }
 let books = [];
 const byId = id => books.find(b => b.id === id);
@@ -52,6 +58,42 @@ function nextBook(cur) {
   const near = open.filter(b => cur && b.cat === cur.cat).sort(short)[0] || open.sort(short)[0];
   return near ? { b: near, why: near.cat ? 'Next in ' + near.cat : 'Next' } : null;
 }
+
+/* ---------- reading time ---------- */
+let device = ''; try { device = localStorage.getItem('bk-device') || '' } catch (e) {}
+if (!/^[a-z0-9]{4,12}$/.test(device)) { device = Math.random().toString(36).slice(2, 10).padEnd(6, '0'); try { localStorage.setItem('bk-device', device) } catch (e) {} }
+const dayKey = d => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate() + '';
+const dayOf = k => new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6));
+const ago = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return d };
+let unsaved = false, savedAt = 0;
+function addTime(id, sec, pages, on) {
+  const b = byId(id); if (!b) return;
+  const v = ((b.rt ??= {})[device] ??= {})[dayKey(new Date())] ??= [0, 0, 0]; v[0] += sec; v[1] += pages; v[2] += on;
+  unsaved = true; if (Date.now() - savedAt > 60000) saveTime();
+}
+function saveTime() { if (unsaved) { savedAt = Date.now(); save() } }
+// every day read, all devices together: [day, seconds, pages, seconds on those pages]
+function days(b) { const m = {}; for (const d of Object.values(b.rt || {})) for (const [k, v] of Object.entries(d)) { const x = m[k] ??= [k, 0, 0, 0]; v.forEach((n, i) => x[i + 1] += n) } return Object.values(m).sort((p, q) => p[0] - q[0]) }
+function timing(b) {
+  const l = days(b), sum = i => l.reduce((s, x) => s + x[i], 0), read = sum(1), pages = sum(2), on = sum(3), rate = pages >= 10 && on >= 1200 ? on / pages : 0;
+  const t = { read, rate, sure: on >= 3600, left: 0, by: null }, to = len(b) - (b.page || 1);
+  if (rate && b.status !== 'read' && len(b) && to > 0) {
+    t.left = to * rate;
+    const from = ago(13), late = l.filter(x => dayOf(x[0]) >= from && x[1] >= 60);
+    if (late.length > 1) { // days off count too: this is your pace, not your best day
+      const span = Math.max(3, Math.round((ago(0) - dayOf(late[0][0])) / 864e5) + 1), n = Math.ceil(t.left / (late.reduce((s, x) => s + x[1], 0) / span));
+      if (n <= 365) t.by = ago(-n);
+    }
+  }
+  return t;
+}
+const dur = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') };
+const rough = s => { const m = s / 60; if (m < 55) return Math.max(5, Math.round(m / 5) * 5) + ' minutes'; const h = Math.round(m / 30) / 2; return h === 1 ? 'an hour' : (h % 1 ? Math.floor(h) + '½' : h) + ' hours' };
+const leftFor = t => (t.sure ? 'about ' : 'roughly ') + rough(t.left);
+const onDay = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+function weekTime() { const from = dayKey(ago((new Date().getDay() + 6) % 7)); return books.reduce((s, b) => s + days(b).reduce((n, x) => n + (x[0] >= from ? x[1] : 0), 0), 0) }
+// the page left half-read, so its time isn't lost when you come back to it
+const carryOf = b => { try { const c = JSON.parse(localStorage.getItem('bk-carry') || 'null'); return c && c.id === b.id && c.page === Math.max(1, b.page || 1) ? c.ms : 0 } catch (e) { return 0 } };
 
 /* ---------- covers and their colours ---------- */
 const COVER = new Map();
@@ -141,7 +183,10 @@ function renderHero() {
   const t = el('div', 'txt'), a = el('div'), who = rec(b).who, left = len(b) - page;
   a.append(el('h1', b.title.length > 34 ? 'long' : '', b.title), el('p', 'by', [b.author, who && 'recommended by ' + who].filter(Boolean).join(', ')),
     btn('go', cur ? 'Keep reading page ' + page : 'Start reading', () => read(b.id)));
-  if (len(b)) a.append(el('span', 'left', cur ? (left > 0 ? plural(left, 'page') + ' left' : 'Last page') : plural(len(b), 'page')));
+  const tm = timing(b);
+  if (len(b)) a.append(el('span', 'left', cur ? (left > 0 ? plural(left, 'page') + ' left' + (tm.left ? ', ' + leftFor(tm) : '') : 'Last page') : plural(len(b), 'page')));
+  if (tm.by) a.append(el('p', 'pace', `At this pace, you’ll finish on ${onDay(tm.by)}.`));
+  else if (cur && !tm.left && left > 0) a.append(el('p', 'pace', 'Time left appears here after about 20 minutes of reading.'));
   t.append(a);
   const low = el('div'), others = books.filter(x => x !== cur && started(x)).sort((p, q) => (q.t?.p || 0) - (p.t?.p || 0)).slice(0, 3);
   if (cur && nx) {
@@ -153,6 +198,7 @@ function renderHero() {
 
   const rest = books.filter(x => x !== b), order = catNames(), strip = $('#strip');
   rest.sort((p, q) => ((order.indexOf(p.cat) + 99) % 99) - ((order.indexOf(q.cat) + 99) % 99));
+  const wk = weekTime(); $('#week').textContent = wk >= 60 ? `You’ve read for ${dur(wk)} this week` : '';
   $('#foot').hidden = rest.length < 6;
   const base = `Your other ${rest.length} books`; $('#say').textContent = base;
   strip.replaceChildren(...rest.map(x => { const s = btn('sl', null, () => openCard(x.id)), c = cover(x); s.tabIndex = -1; if (c) s.style.backgroundImage = `url(${c})`; else s.append(el('i', '', x.title)); s.onpointerenter = () => $('#say').textContent = about(x); return s }));
@@ -218,7 +264,7 @@ $('#find').onkeydown = e => { if (e.key === 'Enter') { const f = dim(); if (f &&
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (books.length && columns() !== cols) renderPiles() }, 150) });
 
 function render() { if (!ready || readerOpen()) return; books.forEach(cover); renderHero(); renderPiles(); if (cardId) byId(cardId) ? openCard(cardId, true) : closeCard() }
-function save() { lib.saveBooks(books) }
+function save() { unsaved = false; lib.saveBooks(books) }
 function commit() { save(); render() }
 
 /* ---------- one book, pulled out ---------- */
@@ -233,6 +279,9 @@ function openCard(id, keep) {
   if (b.rec) kids.push(el('p', '', 'Recommended by ' + b.rec.replace(' · ', ', ')));
   if (b.cat) kids.push(el('p', '', b.cat));
   if (b.hl.length) kids.push(el('p', '', plural(b.hl.length, 'highlight')));
+  const tm = timing(b);
+  if (tm.read >= 60) kids.push(el('p', '', `You’ve read this for ${dur(tm.read)}` + (tm.rate ? `, about ${tm.rate < 90 ? Math.round(tm.rate / 5) * 5 + ' seconds' : (Math.round(tm.rate / 30) / 2 + ' minutes')} a page` : '')));
+  if (tm.left) kids.push(el('p', '', leftFor(tm).replace(/^./, c => c.toUpperCase()) + ' left' + (tm.by ? `. At this pace, you’ll finish on ${onDay(tm.by)}.` : '')));
   const l = el('label', '', 'Status'), s = el('select'); s.dataset.k = 'st'; Object.entries(STATUS).forEach(([k, v]) => s.add(new Option(v, k, false, k === b.status))); s.onchange = () => { b.status = s.value; commit() }; l.append(s); kids.push(l);
   if (b.status === 'read') { const r = el('div', 'stars'); for (let i = 1; i <= 5; i++) { const x = btn(i <= b.rating ? 'on' : '', '★', () => { b.rating = b.rating === i ? 0 : i; commit() }); x.dataset.k = 'r' + i; x.setAttribute('aria-label', plural(i, 'star')); x.setAttribute('aria-pressed', i === b.rating); r.append(x) } kids.push(r) }
   if (b.review) kids.push(el('p', '', b.review));
@@ -262,20 +311,21 @@ async function read(id) {
   if (opening !== id) return;
   const data = await blob.arrayBuffer(); if (opening !== id) return;
   openPdf({
-    title: b.title, data, page: b.page || 1, highlights: b.hl || [],
+    title: b.title, data, page: b.page || 1, highlights: b.hl || [], carry: carryOf(b),
+    onTime: (s, p, on) => addTime(id, s, p, on),
     onReady: n => { h.classList.add('off'); const x = byId(id); if (x && n && x.total !== n) { x.total = n; save() } },
     onError: () => { hi.hidden = true; msg.textContent = 'This PDF is damaged or locked, so it can’t be shown.' },
     onPage: n => { const x = byId(id); if (x && x.page !== n) { x.page = n; save() } },
     onHighlights: l => { const x = byId(id); if (x) { x.hl = l; save() } },
     onGesture: () => lib.gesture(),
-    onClose: () => { done1(); lib.flush() },
+    onClose: ({ left }) => { try { localStorage.setItem('bk-carry', JSON.stringify({ id, ...left })) } catch (e) {} saveTime(); done1(); lib.flush() },
   });
 }
 function done1() { opening = null; $('#rdM').hidden = true; $('#hero').inert = $('#piles').inert = false; $('#rHold img').style.viewTransitionName = ''; render(); $('#now .go')?.focus({ preventScroll: true }) }
 function stopReading() { if (readerOpen()) closePdf(); else if (opening) done1() }
 $('#rClose').onclick = stopReading;
-addEventListener('pagehide', () => { flushReader(); lib.flush() });
-addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushReader(); lib.flush() } });
+addEventListener('pagehide', () => { flushReader(); saveTime(); lib.flush() });
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushReader(); saveTime(); lib.flush() } });
 addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (!$('#rdM').hidden) stopReading(); else if (cardId) closeCard() });
 
 /* ---------- messages ---------- */
@@ -337,7 +387,7 @@ $('#impF').onsubmit = e => {
   const before = structuredClone(books); let added = 0, updated = 0;
   list.forEach(raw => { if (!raw || typeof raw !== 'object') return; const g = { ...raw }; if (j.kind !== 'bookshelf') { g.pdf = g.img = ''; g.hl = []; delete g.id }
     const i = books.findIndex(b => (g.id && b.id === g.id) || key(b) === key(g)); if (i < 0) { books.push(clean(g)); return added++ }
-    const k = books[i]; books[i] = clean({ ...k, ...g, id: k.id, pdf: g.pdf || k.pdf, pdfName: g.pdf ? g.pdfName : k.pdfName, img: g.img || k.img, hl: g.hl?.length ? g.hl : k.hl, page: g.page || k.page }); updated++ });
+    const k = books[i]; books[i] = clean({ ...k, ...g, id: k.id, pdf: g.pdf || k.pdf, pdfName: g.pdf ? g.pdfName : k.pdfName, img: g.img || k.img, hl: g.hl?.length ? g.hl : k.hl, page: g.page || k.page, rt: lib.mergeTime(k.rt, g.rt) }); updated++ });
   $('#impM').close(); $('#impText').value = ''; commit(); toast(`Shelf file: ${added} added, ${updated} updated`, restore(before));
 };
 function pickFolder() { if (!lib.signedIn()) return toast('Sign in to Google first, at the top right.'); pick('#dirFile')() }
@@ -373,7 +423,7 @@ async function signIn() { $('#gateMsg').textContent = ''; try { await lib.signIn
 lib.onStatus(s => { for (const c of [$('#sync'), $('#rSave')]) { c.hidden = lib.mode !== 'drive'; c.textContent = SYNC[s] || ''; c.classList.toggle('warn', s === 'signin'); c.onclick = () => lib.getStatus() === 'signin' ? signIn() : lib.flush() } });
 $('#gateBtn').onclick = signIn;
 document.addEventListener('click', () => lib.gesture(), true);
-lib.onRemoteChange(list => { books = list.map(clean); render() });
+lib.onRemoteChange(list => { const now = new Map(books.map(b => [b.id, b.rt])); books = list.map(b => clean({ ...b, rt: lib.mergeTime(b.rt, now.get(b.id)) })); render() });
 
 const first = await lib.start(); books = first.books.map(clean);
 if (lib.mode === 'drive' && !lib.signedIn() && !first.hadData) gate(true);

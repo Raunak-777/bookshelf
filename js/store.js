@@ -49,7 +49,7 @@ export const getStatus = () => status;
 const now = () => Date.now();
 const GROUPS = { p: ['page'], h: ['hl'] };
 const pick = (b, keys) => keys.map(k => JSON.stringify(b[k] ?? null)).join('|');
-const metaOf = b => { const { t, page, hl, ...rest } = b; return JSON.stringify(Object.keys(rest).sort().map(k => [k, rest[k]])) };
+const metaOf = b => { const { t, page, hl, rt, ...rest } = b; return JSON.stringify(Object.keys(rest).sort().map(k => [k, rest[k]])) };
 
 let doc = { v: 1, books: [], removed: {} };
 let snap = new Map(); // id -> {m,p,h} strings as last saved, to see what changed
@@ -102,9 +102,24 @@ function mergeBook(x, y) {
     keys.forEach(k => base[k] = src[k]);
     base.t[g] = Math.max(tx[g] || 0, ty[g] || 0);
   }
+  const rt = mergeTime(x.rt, y.rt); if (rt) base.rt = rt;
   return base;
 }
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// equal whatever order the fields or books are in, so two devices don't keep re-saving the same shelf
+const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, canon(v[k])])) : v;
+const byId = v => JSON.stringify(canon(Array.isArray(v) ? [...v].sort((a, b) => a.id < b.id ? -1 : 1) : { ...v, books: byId(v.books) }));
+const same = (a, b) => byId(a) === byId(b);
+// reading time: rt = { device: { day: [seconds, pages, seconds on those pages] } }. Each device only ever adds to its own
+// numbers, so the larger one is the newer one, and devices sit side by side.
+export function mergeTime(a, b) {
+  if (!a || !b) return a || b;
+  const out = {};
+  for (const d of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    const x = a[d] || {}, y = b[d] || {}; out[d] = {};
+    for (const k of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) out[d][k] = [0, 1, 2].map(i => Math.max(x[k]?.[i] || 0, y[k]?.[i] || 0));
+  }
+  return out;
+}
 
 /* ---------- Google sign-in (Google Identity Services, token flow) ---------- */
 let token = null, tokenExp = 0, tokenClient = null, pendingToken = null;
