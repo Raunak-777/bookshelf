@@ -1,6 +1,6 @@
 // Everything you've marked, across all your books, as something to read.
-import { toMarkdown, inOrder, uid } from './marks.js?v=6';
-import { marksIn } from './search.js?v=6';
+import { toMarkdown, inOrder, uid } from './marks.js?v=7';
+import { marksIn } from './search.js?v=7';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };

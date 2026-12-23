@@ -4,6 +4,16 @@ const dayOf = k => new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6));
 const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x };
 const short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
+const GOOD = 600; // seconds: a day counts towards the habit once you've read for 10 minutes
+// this week, month and quarter so far: days you read, out of the days there have been since the first one recorded
+export function spans(days, now = new Date()) {
+  const today = new Date(now); today.setHours(0, 0, 0, 0); const by = new Map(); for (const [k, s] of days) by.set(k, (by.get(k) || 0) + s);
+  const list = [...by].map(([k, s]) => [dayOf(k), s]).filter(d => d[0] <= today), read = list.filter(d => d[1] >= 60), first = read.length ? new Date(Math.min(...read.map(d => d[0]))) : today;
+  return [['This week', monday(today)], ['This month', new Date(today.getFullYear(), today.getMonth(), 1)], ['This quarter', new Date(today.getFullYear(), today.getMonth() - today.getMonth() % 3, 1)]].map(([name, a]) => {
+    const from = first > a ? first : a, l = list.filter(d => d[0] >= a); return { name, since: first > a ? first : null, of: Math.round((today - from) / 864e5) + 1, n: l.filter(d => d[1] >= GOOD).length, s: l.reduce((t, d) => t + d[1], 0) };
+  });
+}
+
 // days: [[yyyymmdd, seconds, book title]]
 export function drawRecord(box, { days, finished, dur, plural }) {
   const by = new Map(); for (const [k, s, title] of days) { if (s < 60) continue; const d = by.get(k) || { k, date: dayOf(k), s: 0, books: [] }; d.s += s; d.books.push(title); by.set(k, d) }
@@ -26,5 +36,7 @@ export function drawRecord(box, { days, finished, dur, plural }) {
     chart.append(c); if (w.s) ul.prepend(el('li', '', line));
   });
   chart.onpointerleave = () => tip.textContent = rest; chart.setAttribute('aria-hidden', 'true');
-  box.replaceChildren(el('h2', '', 'Your reading'), el('p', 'wsay', say), chart, tip, list);
+  const sum = el('table', 'wsum'), body = el('tbody'); sum.append(el('caption', '', 'A day counts once you’ve read for 10 minutes.'), body);
+  for (const x of spans(days)) { const r = el('tr'), h = el('th', '', x.name); h.scope = 'row'; if (x.since) h.append(el('small', '', ' since ' + short(x.since))); r.append(h, el('td', '', `${x.n} of ${plural(x.of, 'day')}`), el('td', '', x.s >= 60 ? dur(x.s) : 'No reading yet')); body.append(r) }
+  box.replaceChildren(el('h2', '', 'Your reading'), el('p', 'wsay', say), sum, chart, tip, list);
 }

@@ -46,7 +46,7 @@ Then open http://localhost:8765. With no client ID in `js/config.js`, the shelf 
 Every `?v=` number in `index.html`, `privacy.html`, `css/` and `js/` must be the same: bump them all together. Two different numbers would load `store.js` twice, each with its own copy of the shelf.
 
 ```bash
-sed -i '' 's/?v=6/?v=7/g' index.html privacy.html js/*.js
+sed -i '' 's/?v=7/?v=8/g' index.html privacy.html js/*.js
 ```
 
 If you replace `viewer/`, change `VIEWER` in `sw.js` too.
