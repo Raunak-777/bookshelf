@@ -10,8 +10,8 @@
 <meta name="theme-color" content="#22313b">
 <meta name="description" content="A private library that opens on the page you last read, and keeps your place and highlights in your own Google Drive.">
 <link rel="preload" href="fonts/literata-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/fonts.css?v=7">
-<link rel="stylesheet" href="css/home.css?v=7">
+<link rel="stylesheet" href="css/fonts.css?v=8">
+<link rel="stylesheet" href="css/home.css?v=8">
 </head>
 <body>
 <header id="hero">
@@ -33,6 +33,7 @@
   <button type="button" data-do="gr">Add books from Goodreads</button>
   <button type="button" data-do="export">Save a backup</button>
   <button type="button" data-do="import">Restore a backup</button>
+  <button type="button" data-do="fresh" id="freshB">Start fresh</button>
   <button type="button" data-do="bin" id="binB">Deleted books</button>
   <button type="button" data-do="account" id="acct" hidden></button>
 </div>
@@ -100,9 +101,16 @@
   <div class="acts"><button type="button" data-close>Cancel</button><button type="submit" class="go">Restore</button></div>
 </form></dialog>
 
+<dialog id="freshM" aria-labelledby="frHead"><form id="freshF">
+  <h2 id="frHead">Start fresh</h2>
+  <p>These books go back to the start, as if you’d never opened them. Their highlights, notes and reading time are cleared. For 30 days you can put them back on this device, from Menu, Deleted books.</p>
+  <div id="frList" role="group" aria-label="Books to start fresh"></div>
+  <div class="acts"><button type="button" data-close>Cancel</button><button type="submit" class="go" id="frGo">Start fresh</button></div>
+</form></dialog>
+
 <dialog id="binM" aria-labelledby="bHead"><form method="dialog">
   <h2 id="bHead">Deleted books</h2>
-  <p>Books you delete on this device wait here for 30 days, with their highlights, notes and place.</p>
+  <p>Books you delete or start fresh on this device wait here for 30 days, with their highlights, notes and place.</p>
   <ul id="bList"></ul>
   <div class="acts"><button type="submit" class="go">Done</button></div>
 </form></dialog>
@@ -114,6 +122,6 @@
 <input type="file" id="fPdfFile" accept="application/pdf,.pdf" hidden><input type="file" id="fOcFile" accept="image/*" hidden>
 <input type="file" id="grFile" accept=".csv,text/csv" hidden><input type="file" id="impFile" accept=".json,application/json,text/plain" hidden>
 <input type="file" id="dirFile" webkitdirectory multiple hidden>
-<script type="module" src="js/app.js?v=7"></script>
+<script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

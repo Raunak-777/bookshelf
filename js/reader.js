@@ -7,9 +7,9 @@
 // - onPlace(page, y, before): your place moved. before = the place it replaced, when that was by a jump
 // - onMarks({ set, gone }): highlights added or changed, and the names (uid) of ones you removed.
 //   Only pressing Remove ever removes one: PDF.js drops highlights for a moment while it redraws a page.
-import { readingClock } from './clock.js?v=7';
-import { uid, original, tidy, textUnder } from './marks.js?v=7';
-import { transport, RANGE, outline } from './pages.js?v=7';
+import { readingClock } from './clock.js?v=8';
+import { uid, original, tidy, textUnder } from './marks.js?v=8';
+import { transport, RANGE, outline } from './pages.js?v=8';
 
 const HIGHLIGHT = 9, NONE = 0; // AnnotationEditorType in pdf.js
 const VIEWER = new URL('../viewer/web/viewer.html', import.meta.url).href;
@@ -271,7 +271,7 @@ export function openReader(o) {
     for (const [k, v] of Object.entries({ defaultUrl: '', disableHistory: true, viewOnLoad: 1, enableScripting: false, enableHighlightFloatingButton: false, enableComment: false, isEvalSupported: false, externalLinkTarget: 2 })) opts.set(k, v);
     const d = iframe.contentDocument, v = d.documentElement.style, bars = new iframe.contentWindow.CSSStyleSheet();
     bars.replaceSync('#toolbarContainer,#sidebarContainer,#viewsManager,#secondaryToolbar,.editorParamsToolbar{display:none!important}#viewerContainer{inset:0!important}'); d.adoptedStyleSheets = [...d.adoptedStyleSheets, bars]; // the viewer's own bars never show, even if the stylesheet is late or can't be fetched
-    const css = n => { const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/reader.css?v=7', import.meta.url).href; l.onerror = () => { l.remove(); if (n < 6 && !closed) setTimeout(css, 1000 * n, n + 1) }; d.head.append(l) }; css(1);
+    const css = n => { const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/reader.css?v=8', import.meta.url).href; l.onerror = () => { l.remove(); if (n < 6 && !closed) setTimeout(css, 1000 * n, n + 1) }; d.head.append(l) }; css(1);
     v.setProperty('--room', o.room); v.setProperty('--accent', o.accent); d.documentElement.dataset.paper = paper;
     d.addEventListener('selectionchange', () => { const t = tidy(d.getSelection()?.toString()); if (t && !marking) picked = t; if (!marking) selected() });
   };

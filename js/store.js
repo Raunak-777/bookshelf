@@ -4,7 +4,7 @@
 // instantly and works offline; changes sync to Drive in the background.
 // Without a client ID: this browser only (IndexedDB).
 import { CONFIG } from './config.js';
-import { mergeMarks } from './marks.js?v=7';
+import { mergeMarks } from './marks.js?v=8';
 
 const DATA_NAME = 'bookshelf-data.json';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';

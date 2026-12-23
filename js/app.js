@@ -1,11 +1,11 @@
 // The home page: the book you're in at the top, the rest in piles below.
-import * as lib from './store.js?v=7';
-import { openReader as openPdf, readerOpen, readerBook, closeReader as closePdf, flushReader, offerPage, findInBook, readerBack } from './reader.js?v=7';
-import { applyMarks, refit, mergeMarks, textUnder, uid } from './marks.js?v=7';
-import { openDoc, picture, harvest, outline, cutting } from './pages.js?v=7';
-import * as words from './search.js?v=7';
-import { showNotebook, drawNotebook, marksOf } from './notebook.js?v=7';
-import { drawRecord } from './record.js?v=7';
+import * as lib from './store.js?v=8';
+import { openReader as openPdf, readerOpen, readerBook, closeReader as closePdf, flushReader, offerPage, findInBook, readerBack } from './reader.js?v=8';
+import { applyMarks, refit, mergeMarks, textUnder, uid } from './marks.js?v=8';
+import { openDoc, picture, harvest, outline, cutting } from './pages.js?v=8';
+import * as words from './search.js?v=8';
+import { showNotebook, drawNotebook, marksOf } from './notebook.js?v=8';
+import { drawRecord } from './record.js?v=8';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
@@ -511,9 +511,26 @@ $('#fDelete').onclick = () => { const i = books.findIndex(b => b.id === editing)
 // deleted books wait here for 30 days, on this device
 let bin = []; const saveBin = () => lib.cacheSet('bin', bin);
 lib.cacheGet('bin').then(l => { bin = (l || []).filter(x => Date.now() - x.at < 2592e6) });
-function putBack(id) { const x = bin.find(x => x.b.id === id); if (!x) return; bin = bin.filter(y => y !== x); saveBin(); if (!byId(id)) { books.push(clean(x.b)); commit() } }
+function putBack(id) {
+  const x = bin.find(x => x.b.id === id); if (!x) return; bin = bin.filter(y => y !== x); const i = x.now ? books.findIndex(b => b.id === x.now) : -1;
+  if (i >= 0) { const [f] = books.splice(i, 1, clean(x.b)); if (touched(f)) bin.unshift({ b: f, at: Date.now(), now: id }) } else if (!byId(id)) books.push(clean(x.b)); // it takes the place of the fresh copy, which waits here in turn if you've read any of it
+  closeCard(); saveBin(); commit();
+}
+// starting fresh: a book is swapped for a clean copy with the same PDF, and the old one waits with the deleted books.
+// A new id is what keeps the old place, highlights and reading time from coming back from another device
+const timeOn = b => days(b).reduce((s, d) => s + d[1], 0), touched = b => b.page > 1 || b.status === 'reading' || b.hl.length > 0 || timeOn(b) > 0, canFresh = () => books.filter(b => b.status !== 'read' && touched(b));
+function openFresh() {
+  $('#frList').replaceChildren(...canFresh().map(b => { const l = el('label'), i = el('input'), t = el('span'); i.type = 'checkbox'; i.checked = true; i.value = b.id; t.append(el('b', '', b.title), [b.page > 1 && 'page ' + b.page, b.hl.length && plural(b.hl.length, 'highlight'), timeOn(b) >= 60 && dur(timeOn(b))].filter(Boolean).join(', ') || 'marked as reading'); l.append(i, t); return l }));
+  $('#frGo').disabled = false; $('#freshM').showModal();
+}
+$('#frList').onchange = () => $('#frGo').disabled = !$('#frList :checked');
+$('#freshF').onsubmit = e => {
+  e.preventDefault(); const ids = new Set([...document.querySelectorAll('#frList :checked')].map(i => i.value)), old = []; $('#freshM').close(); closeCard();
+  books = books.map(b => { if (!ids.has(b.id)) return b; const f = clean({ ...b, id: newId(), t: null, page: 0, y: 0, status: 'want', peek: 0, hl: [], hd: null, rt: null }); old.push({ b, at: Date.now(), now: f.id }); return f });
+  bin = [...old, ...bin].slice(0, 60); saveBin(); commit(); toast(`${plural(old.length, 'book')} back at the start.`, () => old.forEach(x => putBack(x.b.id)));
+};
 function openBin() {
-  $('#bList').replaceChildren(...bin.map(({ b, at }) => { const r = el('li'), t = el('span'); t.append(el('b', '', b.title), [b.author, b.hl.length && plural(b.hl.length, 'highlight'), 'deleted ' + onDay(new Date(at))].filter(Boolean).join(', ')); r.append(t, btn('', 'Put it back', () => { putBack(b.id); if (bin.length) openBin(); else $('#binM').close(); toast(`“${b.title}” is back on the shelf.`) })); return r })); if (!$('#binM').open) $('#binM').showModal();
+  $('#bList').replaceChildren(...bin.map(({ b, at, now }) => { const r = el('li'), t = el('span'); t.append(el('b', '', b.title), [b.author, b.hl.length && plural(b.hl.length, 'highlight'), (now ? 'as it was on ' : 'deleted ') + onDay(new Date(at))].filter(Boolean).join(', ')); r.append(t, btn('', 'Put it back', () => { putBack(b.id); if (bin.length) openBin(); else $('#binM').close(); toast(`“${b.title}” is back on the shelf.`) })); return r })); if (!$('#binM').open) $('#binM').showModal();
 }
 $('#addBtn').onclick = () => openForm(null);
 
@@ -573,8 +590,8 @@ addEventListener('dragenter', e => { if (filesIn(e)) { over++; $('#drop').hidden
 addEventListener('dragleave', e => { if (over && !--over) $('#drop').hidden = true });
 addEventListener('dragover', e => { if (filesIn(e)) e.preventDefault() });
 addEventListener('drop', e => { over = 0; $('#drop').hidden = true; if (!filesIn(e)) return; e.preventDefault(); const l = [...e.dataTransfer.files].filter(f => /\.pdf$/i.test(f.name)); if (!l.length) return toast('Only PDF files can be added.'); if (!lib.signedIn()) return toast('Sign in to Google first, at the top right.'); bringIn(l) });
-$('#menu').onclick = e => { const d = e.target.dataset.do; if (!d) return; $('#menu').hidePopover(); ({ notes: () => openNotes(), add: () => openForm(null), bin: openBin, keep: keepAll, folder: pickFolder, gr: pick('#grFile'), import: () => $('#impM').showModal(), export: exportShelf, account: () => lib.signedIn() ? lib.signOut().then(ok => ok ? location.reload() : (gate(true), toast('Signed out. Some changes haven’t reached Drive yet, so they’re kept on this device.'))) : signIn() })[d]() };
-$('#menu').addEventListener('toggle', () => { $('#binB').hidden = !bin.length; $('#keepAll').hidden = lib.mode !== 'drive' || !books.some(b => b.pdf); $('#acct').hidden = lib.mode !== 'drive'; $('#acct').textContent = lib.signedIn() ? 'Sign out of Google' : 'Sign in to Google' });
+$('#menu').onclick = e => { const d = e.target.dataset.do; if (!d) return; $('#menu').hidePopover(); ({ notes: () => openNotes(), add: () => openForm(null), bin: openBin, fresh: openFresh, keep: keepAll, folder: pickFolder, gr: pick('#grFile'), import: () => $('#impM').showModal(), export: exportShelf, account: () => lib.signedIn() ? lib.signOut().then(ok => ok ? location.reload() : (gate(true), toast('Signed out. Some changes haven’t reached Drive yet, so they’re kept on this device.'))) : signIn() })[d]() };
+$('#menu').addEventListener('toggle', () => { $('#binB').hidden = !bin.length; $('#freshB').hidden = !canFresh().length; $('#keepAll').hidden = lib.mode !== 'drive' || !books.some(b => b.pdf); $('#acct').hidden = lib.mode !== 'drive'; $('#acct').textContent = lib.signedIn() ? 'Sign out of Google' : 'Sign in to Google' });
 
 /* ---------- Google sign-in and saving ---------- */
 const SYNC = { saving: 'Saving…', saved: 'Saved to Drive', offline: 'Offline, will save later', error: 'Not saved yet, retrying', signin: 'Sign in to save' }, SHORT = { offline: 'Offline', error: 'Not saved', signin: 'Sign in' }; // the short ones are for phones
