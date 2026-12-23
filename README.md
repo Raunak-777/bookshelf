@@ -1,12 +1,40 @@
 # My Bookshelf
 
-A private online library. It opens on the page you last reached, in the colour of that book's cover, with the rest of your books in piles below: each as thick as its page count, with a bookmark where you stopped. Highlight as you read, and your page and highlights save to your own Google Drive.
+A private place to read your own PDFs, in the browser. It opens on the page you left, remembers what you marked, and keeps everything in your own Google Drive.
 
-- **Site:** static files on GitHub Pages. This repository holds code only, with no books or personal data.
-- **Storage:** your Google Drive (`My Bookshelf` folder). The site uses the narrow `drive.file` permission, so it can see only the files it created.
-- **Reader:** [PDF.js](https://github.com/mozilla/pdf.js) (Mozilla's viewer, Apache 2.0) in `viewer/`, with the site's own controls on top: contents, find, paper colour, highlights with notes (select words, then press a colour in the top bar or a key from 1 to 5). On a phone the page margins are trimmed and the bars hide while you scroll.
+![The home page: the page you're on, with your other books along the bottom](docs/home.jpg)
 
-Setup: see [SETUP.md](SETUP.md).
+- **Opens where you stopped,** to the exact spot on the page, in the colours of that book's cover.
+- **Highlighting that stays out of the way.** Select words and five colours light up in the top bar. Press one, or a key from 1 to 5. Add a note by clicking a highlight.
+- **Every highlight in one place,** searchable, and ready to copy or save.
+- **Search inside your books,** not just their titles.
+- **See what's left.** Your books stand in piles, each as thick as its page count.
+- **Your reading, week by week:** the days you read and the time you spent, with no goals or badges.
+- **Works offline,** and on a phone. Big books open quickly, because only the pages you need are fetched.
+
+![Choosing a highlight colour while reading](docs/reader.jpg)
+
+![Books in piles, and the reading record](docs/piles.jpg)
+
+<p><img src="docs/phone-home.jpg" width="280" alt="The home page on a phone"> <img src="docs/phone-reader.jpg" width="280" alt="Highlighting on a phone"></p>
+
+The books in these pictures are a sample shelf.
+
+## Get your own
+
+You make your own copy and connect it to your own Google account. It's free and takes about 15 minutes: **[follow the setup guide](SETUP.md)**.
+
+The address in this repository's own settings is one person's private shelf, so please make your own copy instead of signing in there.
+
+## Privacy
+
+There's no server, no tracking and no ads. The site is a set of static files. Your books, pages and highlights go straight from your browser to a folder in your Google Drive, and the site can see only the files it made there. This repository holds code only, with no books.
+
+## About this project
+
+I built this for my own reading, with [Claude Code](https://claude.com/claude-code), and I'm sharing it as it is. Copy it and change it however you like. I may not answer issues or take changes, so if you need something different, your own copy is the best place for it.
+
+It works with PDFs only. A scanned book opens fine, but its words can't be selected or searched.
 
 ## Files
 
@@ -25,6 +53,7 @@ Setup: see [SETUP.md](SETUP.md).
 | `js/reader.js` | Opens the PDF.js viewer at the saved page; chapters, paper, find, highlights and notes, keeping your place while you look something up |
 | `sw.js`, `manifest.webmanifest` | Opening without a connection; installing as an app |
 | `viewer/` | PDF.js 6.5.438 prebuilt viewer, unchanged |
+| `docs/` | The pictures on this page |
 
 ## Run it locally
 
@@ -50,3 +79,10 @@ sed -i '' 's/?v=9/?v=10/g' index.html privacy.html js/*.js
 ```
 
 If you replace `viewer/`, change `VIEWER` in `sw.js` too.
+
+## Licence
+
+[MIT](LICENSE) for the site's own code. It includes other people's work under their own licences:
+
+- [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla, in `viewer/`: [Apache 2.0](viewer/LICENSE), with the licences of its parts beside them.
+- The [Literata](fonts/OFL-Literata.txt) and [Archivo](fonts/OFL-Archivo.txt) fonts, in `fonts/`: SIL Open Font License 1.1.

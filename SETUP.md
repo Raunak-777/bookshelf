@@ -1,74 +1,78 @@
-# Setting up your bookshelf
+# Set up your own bookshelf
 
-The site is static. GitHub Pages hosts it, and your books live in your own Google Drive. You do two setups once, which take about 15 minutes. Google sometimes renames buttons, so if a label is slightly different, look for the closest match.
+You'll have your own copy of the site, on your own address, with your books in your own Google Drive. It's free, takes about 15 minutes, and needs a GitHub account and a Google account. Everything happens in the browser. Google sometimes renames buttons, so if a label is a little different, look for the closest match.
 
-The site's address: **https://raunak-777.github.io/bookshelf/**
+## 1. Make your copy of the site
 
----
+1. On this page's repository, press **Fork**, keep the name `bookshelf`, and press **Create fork**.
+2. In your copy, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, the branch to `main` and the folder to `/ (root)`. Press **Save**.
+3. After a minute or two, your site is at `https://YOUR-NAME.github.io/bookshelf/`, where `YOUR-NAME` is your GitHub name. You can't sign in yet: that's the next part.
 
-## Part 1: Google Cloud (lets the site use your Drive)
+GitHub's free plan hosts sites from public repositories only, so your copy of the *code* is public. Your books never go there.
 
-1. Open **https://console.cloud.google.com** and sign in with the Google account whose Drive should hold your books.
-2. **Create a project.** Click the project picker at the top, then **New project**. Name it `Bookshelf` and click **Create**. Make sure it's selected afterwards.
-3. **Turn on the Drive API.** Search the top bar for **Google Drive API**, open it and click **Enable**.
-4. **Set up the sign-in screen.** Open the menu (☰), then **APIs & Services → OAuth consent screen**. This may be called **Google Auth Platform**. Click **Get started**.
-   - **App name:** `My Bookshelf`. **User support email:** your email.
-   - **Audience:** choose **External**.
-   - **Contact information:** your email. Agree to the policy and click **Create**.
-5. **Add yourself as a tester.** Open **Audience**. Under **Test users**, click **Add users**, enter your Gmail address and save.
-   - While the app is in **Testing** mode, Google makes you approve it again **every 7 days**. Part 5 removes that.
-6. **Add the Drive permission.** Open **Data Access**, then **Add or remove scopes**. Under **Manually add scopes**, paste `https://www.googleapis.com/auth/drive.file`, click **Add to table**, then **Update** and **Save**.
-   - This scope lets the site see **only the files it created itself** (your "My Bookshelf" folder). It can't see anything else in your Drive.
-7. **Create the client ID.** Open **Clients**, then **Create client**.
+## 2. Let the site use your Google Drive
+
+1. Open <https://console.cloud.google.com> and sign in with the Google account that should hold your books.
+2. Press the project picker at the top, then **New project**. Name it `Bookshelf`, press **Create**, and make sure it's selected.
+3. Search for **Google Drive API** in the top bar, open it and press **Enable**.
+4. Open the menu (☰), then **APIs & Services → OAuth consent screen** (also called **Google Auth Platform**), and press **Get started**.
+   - **App name:** `My Bookshelf`. **Support email:** yours.
+   - **Audience:** **External**.
+   - **Contact information:** your email. Agree to the policy and press **Create**.
+   - Don't add a logo: Google reviews apps that have one.
+5. Open **Data Access → Add or remove scopes**. Under **Manually add scopes**, paste the line below, then press **Add to table**, **Update** and **Save**.
+
+   ```
+   https://www.googleapis.com/auth/drive.file
+   ```
+
+   With this permission the site sees only the files it made itself, and nothing else in your Drive.
+6. Open **Audience** and press **Publish app**, so it says **In production**. Without this, only testers you list can sign in, and Google asks you to approve the site again every week. Google doesn't require a review for this permission.
+7. Open **Clients → Create client**.
    - **Application type:** **Web application**. **Name:** `Bookshelf site`.
-   - Under **Authorized JavaScript origins**, add both of these:
-     - `https://raunak-777.github.io`
-     - `http://localhost:8765` (for testing on this Mac)
-   - Leave **Authorized redirect URIs** empty and click **Create**.
-8. Copy the **Client ID**. It looks like `1234567890-abc123.apps.googleusercontent.com`. You don't need the client secret, so don't put it anywhere.
+   - Under **Authorized JavaScript origins**, add `https://YOUR-NAME.github.io`, with no `/bookshelf` and no slash at the end.
+   - Leave **Authorized redirect URIs** empty and press **Create**.
+8. Copy the **Client ID**. It ends in `.apps.googleusercontent.com`. You don't need the client secret, so don't put it anywhere.
 
-## Part 2: Put the client ID in the site
+## 3. Put your client ID in the site
 
-Open `js/config.js` and paste your client ID between the quotes:
+1. In your copy on GitHub, open `js/config.js` and press the pencil to edit it.
+2. Replace the ID between the quotes with yours. The one that's there belongs to the original site and won't work on your address.
 
-```js
-googleClientId: '1234567890-abc123.apps.googleusercontent.com',
-```
+   ```js
+   googleClientId: '1234567890-abc123.apps.googleusercontent.com',
+   ```
 
-The client ID isn't a secret, so it's fine for it to be in a public repository. Only the origins you listed in step 7 can use it.
+3. Press **Commit changes**, and wait a minute or two for your site to update.
 
-## Part 3: GitHub Pages
+A client ID isn't a secret. It works only on the address you gave Google in the step before.
 
-1. Push this folder to a GitHub repository named `bookshelf` under your account (Claude can do this for you).
-2. On GitHub, open the repository's **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, the branch to `main` and the folder to `/ (root)`, then click **Save**.
-3. After a minute or two, the site is live at **https://raunak-777.github.io/bookshelf/**.
+## 4. Open it
 
-## Part 4: First use
+1. Open your site and press **Sign in with Google**.
+2. Tick the box that lets the site use its own Drive files, then continue. The site makes a **My Bookshelf** folder in your Drive.
+3. Drop your PDFs onto the page, or open **Menu → Add books from a folder**.
 
-1. Open the site and click **Sign in with Google**. Choose your account.
-   - Google may warn that the app isn't verified. That's expected for your own app. Click **Continue** (sometimes it's under **Advanced**).
-   - Tick the box that lets the site see its own Drive files, then continue.
-2. The site creates a **My Bookshelf** folder in your Drive.
-3. **Bring your books over from the Claude artifact:** in the artifact, open the menu (☰), choose **Export shelf file (for the new site)** and click **Copy text**. In the new site, open the menu, choose **Import a shelf file**, paste the text and click **Import**.
-4. **Re-attach your PDFs:** for each book, click the book, then **Edit details**, then **Attach** next to PDF. The page you'd reached is kept.
+On your other devices, open the same address and sign in once. Your books, pages and highlights follow you.
 
-## Part 5: Stop the weekly re-approval (once everything works)
+## If something goes wrong
 
-In Google Cloud, open **Audience** and click **Publish app**, so the status changes from **Testing** to **In production**. The site asks only for the non-sensitive `drive.file` permission, so Google shouldn't ask you to go through app verification. If it does ask, staying in Testing still works: you just approve again each week. After publishing, sign out and back in once on each device.
-
----
-
-On every other device, open the same address and sign in once. Your shelf, pages and highlights follow you.
-
----
+| What you see | What to do |
+|---|---|
+| "Error 400: origin_mismatch" | The address in step 2.7 isn't exactly `https://YOUR-NAME.github.io`, or `js/config.js` still has the original ID. Google can take a few minutes to notice a change. |
+| "Access blocked" or "only testers can access" | Step 2.6: the app is still in **Testing**. |
+| Signed in, but nothing saves | Sign out from the menu, sign in again, and tick the box for Drive files. |
+| The page isn't found | Step 1.2, then wait a few minutes. |
 
 ## Good to know
 
-- **Where things are:** your Google Drive has a `My Bookshelf` folder with your PDFs, your cover pictures and `bookshelf-data.json`, which holds your shelf, pages and highlights. Back it up like any other Drive folder.
-- **Add PDFs through the site.** A PDF you drop into the folder from the Drive website stays invisible to the site, because it can only see files it made itself.
-- **Highlights** are stored in the data file, and the PDF files stay untouched. To get a copy *with* the highlights inside the PDF (for example, to open it in Edge), use the viewer's **Save** (download) button.
-- **Sign-in lasts about an hour at a time.** The site renews it quietly when you click on the shelf or in the reader. If it does run out, the chip at the top right shows **Sign in to sync**. Click it. Nothing is lost in the meantime: changes are kept on the device and sent once you're signed in again.
-- **Offline:** books you've opened before are cached in the browser, so they open without a connection. Changes sync when you're back online.
-- **Phones:** to highlight, long-press to select text, then tap the highlight button.
-- **Signing out** (menu → Sign out of Google) removes the shelf and cached PDFs from that device once everything has synced.
-- Drive's free 15 GB is shared with Gmail and Photos.
+- **Add PDFs through the site.** One you drop into the Drive folder yourself stays invisible to it, because it sees only files it made.
+- **Your PDFs aren't changed.** Highlights are kept beside them, in `bookshelf-data.json` in the same folder.
+- **Sign-in lasts about an hour at a time,** and is renewed quietly as you use the site. If it runs out, press **Sign in to save** at the top. Changes made meanwhile are kept on the device and sent once you're signed in.
+- **Without a connection,** the site and any book kept on the device still open.
+- **Space:** Google's free 15 GB is shared between Drive, Gmail and Photos.
+- **Updates:** press **Sync fork** on your copy to get later versions. Your books and your client ID stay.
+
+## Without Google
+
+Set `googleClientId: ''` and skip part 2. There's no sign-in, and everything stays in that one browser. It doesn't sync, browsers can clear saved data, and the backup file doesn't include the PDFs, so keep your originals.
