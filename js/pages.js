@@ -1,5 +1,5 @@
 // Opening PDFs outside the reader: a picture of a page, the page count, and the words on every page.
-import { tidy } from './marks.js?v=8';
+import { tidy } from './marks.js?v=9';
 
 let pdfjs = null;
 const at = p => new URL('../viewer/web/' + p, import.meta.url).href;

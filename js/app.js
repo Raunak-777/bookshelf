@@ -1,11 +1,11 @@
 // The home page: the book you're in at the top, the rest in piles below.
-import * as lib from './store.js?v=8';
-import { openReader as openPdf, readerOpen, readerBook, closeReader as closePdf, flushReader, offerPage, findInBook, readerBack } from './reader.js?v=8';
-import { applyMarks, refit, mergeMarks, textUnder, uid } from './marks.js?v=8';
-import { openDoc, picture, harvest, outline, cutting } from './pages.js?v=8';
-import * as words from './search.js?v=8';
-import { showNotebook, drawNotebook, marksOf } from './notebook.js?v=8';
-import { drawRecord } from './record.js?v=8';
+import * as lib from './store.js?v=9';
+import { openReader as openPdf, readerOpen, readerBook, closeReader as closePdf, flushReader, offerPage, findInBook, readerBack } from './reader.js?v=9';
+import { applyMarks, refit, mergeMarks, textUnder, uid } from './marks.js?v=9';
+import { openDoc, picture, harvest, outline, cutting } from './pages.js?v=9';
+import * as words from './search.js?v=9';
+import { showNotebook, drawNotebook, marksOf } from './notebook.js?v=9';
+import { drawRecord } from './record.js?v=9';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
@@ -410,12 +410,19 @@ addEventListener('keydown', e => {
 
 /* ---------- the browser's Back button ---------- */
 // the reader and the highlights page each have an address, so Back closes them and a reload reopens them
-function go(hash) { if (location.hash !== hash) history.pushState({ bk: 1 }, '', hash) }
-function leave() { if (history.state?.bk) history.back(); else { history.replaceState(null, '', location.pathname + location.search); follow() } }
+const VISIT = newId(); // marks the steps made since the page loaded: only those are known to have the shelf behind them
+function go(hash) { if (location.hash !== hash) history.pushState({ bk: VISIT }, '', hash) }
+// Close shuts things itself, and only then tidies the address. It never waits for Back: a phone can reopen a tab at a book with nothing behind it
+function leave() {
+  const at = location.hash, reading = !$('#rdM').hidden, shut = () => $(reading ? '#rdM' : '#notes').hidden, tidy = () => { if (location.hash === at && shut()) history.replaceState(null, '', location.pathname + location.search + ($('#notes').hidden ? '' : '#highlights')) };
+  if (reading) stopReading(); else shutNotes();
+  if (history.state?.bk === VISIT) { history.back(); setTimeout(tidy, 500) } else tidy();
+}
+function shutNotes() { $('#notes').hidden = true; shade(); ($('#notesBtn').hidden ? $('#menuBtn') : $('#notesBtn')).focus({ preventScroll: true }) }
 function follow() {
   const id = location.hash.match(/^#read\/([\w-]+)$/)?.[1], notes = location.hash === '#highlights';
   if (id !== opening) { stopReading(); if (id) read(id, null, true) }
-  if (!id && notes === $('#notes').hidden) { if (notes) openNotes('', true); else { $('#notes').hidden = true; shade(); ($('#notesBtn').hidden ? $('#menuBtn') : $('#notesBtn')).focus({ preventScroll: true }) } }
+  if (!id && notes === $('#notes').hidden) { if (notes) openNotes('', true); else shutNotes() }
 }
 addEventListener('popstate', follow);
 $('#rClose').onclick = $('#nClose').onclick = leave;

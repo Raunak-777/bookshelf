@@ -1,5 +1,5 @@
 // Finding words inside the books kept on this device. Each book's words are read once and stored here (never sent anywhere).
-import * as lib from './store.js?v=8';
+import * as lib from './store.js?v=9';
 
 const mem = new Map(), marks = new Map(), known = new Set(); // by pdf id: words (only once you search), highlights found inside the PDF, and which books have been read
 const plain = s => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-');
