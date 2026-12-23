@@ -10,8 +10,6 @@ html[data-paper=night] .pdfViewer .page{background:#15191c!important}
 html[data-paper=night] .pdfViewer .canvasWrapper canvas{filter:invert(.9) hue-rotate(180deg) contrast(.92)}
 html[data-paper=night] .canvasWrapper svg.highlight{mix-blend-mode:normal!important;fill-opacity:.36!important}
 html[data-fit=true] #viewerContainer{overflow-x:hidden}
-/* the button that appears on selected words */
-.textLayer .editToolbar,.editToolbar.floating{--editor-toolbar-height:44px!important}
 html[data-draw=true] .page{cursor:crosshair}
 /* tapping a highlight opens the site's own sheet, so the viewer's editing of it stays out of the way */
 html:not([data-draw=true]) :is(.highlightEditor,.highlightEditor *){pointer-events:none!important}

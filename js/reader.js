@@ -7,9 +7,9 @@
 // - onPlace(page, y, before): your place moved. before = the place it replaced, when that was by a jump
 // - onMarks({ set, gone }): highlights added or changed, and the names (uid) of ones you removed.
 //   Only pressing Remove ever removes one: PDF.js drops highlights for a moment while it redraws a page.
-import { readingClock } from './clock.js?v=5';
-import { uid, original, tidy, textUnder } from './marks.js?v=5';
-import { transport, RANGE, outline } from './pages.js?v=5';
+import { readingClock } from './clock.js?v=6';
+import { uid, original, tidy, textUnder } from './marks.js?v=6';
+import { transport, RANGE, outline } from './pages.js?v=6';
 
 const HIGHLIGHT = 9, NONE = 0; // AnnotationEditorType in pdf.js
 const VIEWER = new URL('../viewer/web/viewer.html', import.meta.url).href;
@@ -41,6 +41,7 @@ export function openReader(o) {
   $('#rFrame').replaceChildren(iframe);
 
   let app = null, pv = null, bus = null, shown = false, placed = false, closed = false, timer = 0, beat = 0, checkT = 0, picked = ''; // picked: the last words selected
+  let sel = null, pressing = 0, marking = false, last = ''; // sel: where the selected words are; last: the newest highlight, for Cmd+Z
   let place = { page: o.page || 1, y: o.y || 0 }, page = o.look?.page || place.page, looking = !!o.look && Math.abs(o.look.page - place.page) > 1;
   let quiet = false, since = Date.now(), reads = 0, turns = 0, settleT = 0, landed = 0, chapters = [], drawing = false, scan = !!o.scan;
   const known = new Map(o.highlights.filter(h => !h.lost).map(h => [uid(h), h]));
@@ -49,9 +50,9 @@ export function openReader(o) {
   document.addEventListener('visibilitychange', seen);
   const root = () => iframe.contentDocument?.documentElement, count = () => app?.pagesCount || 0;
 
-  /* ---------- the strip under the top bar: messages with something to press ---------- */
+  /* ---------- a quiet note in the corner: messages with something to press ---------- */
   const strip = $('#rBack'); let stripT = 0, kind = '';
-  function bar(name = '', text = '', ...kids) { clearTimeout(stripT); kind = name; strip.replaceChildren(...(text ? [make('span', '', text)] : []), ...kids); strip.hidden = !name; if (name) bare(false) }
+  function bar(name = '', text = '', ...kids) { clearTimeout(stripT); kind = name; strip.replaceChildren(...(text ? [make('span', '', text)] : []), ...kids); strip.hidden = !name }
   const brief = ms => { stripT = setTimeout(() => bar(), ms) };
 
   /* ---------- your place ---------- */
@@ -114,7 +115,7 @@ export function openReader(o) {
   let lastTop = 0, run = 0, handAt = 0; // handAt: when someone last scrolled by hand, so the reader moving the page itself never hides the bars
   function scrolled() {
     const t = pv.container.scrollTop, d = t - lastTop; lastTop = t; if (Date.now() - landed < 500 || Date.now() - handAt > 3000) { run = 0; if (Date.now() - landed >= 500) settle(); return }
-    settle(); run = Math.sign(d) === Math.sign(run) ? run + d : d; if (run > 30) { if (sheet.dataset.fresh && !sheet.contains(document.activeElement)) showMark(); bare(true) } else if (run < -160) bare(false);
+    settle(); run = Math.sign(d) === Math.sign(run) ? run + d : d; if (run > 30) bare(true); else if (run < -160) bare(false);
   }
 
   /* ---------- where you are ---------- */
@@ -165,12 +166,37 @@ export function openReader(o) {
   look.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.paper) setPaper(b.dataset.paper); else if (b.dataset.size) size(+b.dataset.size); else { hideView(); if (!shown) return; if (b.dataset.do === 'draw') draw(true); else if (b.dataset.do === 'print') iframe.contentWindow.print(); else bus.dispatch('download', { source: iframe.contentWindow }) } };
   setPaper(paper);
   function draw(on) {
-    drawing = on; if (on) { showMark(); bar('draw', 'Drag across the lines you want to mark.', button('Cancel', () => draw(false))) } else if (kind === 'draw') bar();
+    drawing = on; lit(); if (on) { showMark(); showToc(false); bar('draw', 'Drag across the lines you want to mark.', button('Cancel', () => draw(false))) } else if (kind === 'draw') bar();
     if (on) pv.annotationEditorMode = { mode: HIGHLIGHT }; else { putDown(); if (!sheetBusy()) iframe.contentWindow.focus() }
   }
   // the highlighter goes down after one mark. The viewer may still be busy picking it up, so this makes sure
   function putDown(calm = 0) { clearTimeout(downT); if (closed || drawing) return; if (pv.annotationEditorMode !== NONE) { calm = 0; pv.annotationEditorMode = { mode: NONE } } if (calm < 4) downT = setTimeout(putDown, 150, calm + 1) }
   let downT = 0;
+
+  /* ---------- the five colours ---------- */
+  // They're always in the top bar, faint. Selecting words lights them up (on a phone they appear along the bottom), and pressing one marks the words.
+  const inks = $('#rInks'), inkNow = () => { const i = recall('bk-ink', ''); return INKS[i] ? i : 'Yellow' };
+  function lit() { inks.classList.toggle('on', !!sel || drawing); inks.classList.toggle('none', scan && !drawing); [...inks.children].forEach(b => b.setAttribute('aria-pressed', drawing && b.dataset.ink === inkNow())) }
+  function selected() { // the words may be let go just as a colour is pressed, so a press keeps hold of them
+    const s = iframe.contentDocument?.getSelection(), r = s?.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null, inText = n => (n.nodeType === 1 ? n : n.parentElement)?.closest('.textLayer');
+    const now = r && (inText(r.startContainer) || inText(r.endContainer)) && tidy(s.toString()) ? r.cloneRange() : null; if (!now && Date.now() - pressing < 800) return; sel = now; lit();
+  }
+  function parts(r) { // one piece for each page the words are on
+    const d = iframe.contentDocument, l = [...d.querySelectorAll('.textLayer')].filter(x => r.intersectsNode(x)); if (l.length === 1 && l[0].contains(r.commonAncestorContainer)) return [r];
+    return l.map(x => { const w = d.createTreeWalker(x, NodeFilter.SHOW_TEXT), t = []; while (w.nextNode()) if (r.intersectsNode(w.currentNode)) t.push(w.currentNode); if (!t.length) return null; const p = d.createRange(), a = t[0], z = t[t.length - 1]; p.setStart(a, a === r.startContainer ? r.startOffset : 0); p.setEnd(z, z === r.endContainer ? r.endOffset : z.length); return p }).filter(p => p && tidy(p.toString()));
+  }
+  async function ink(name) {
+    if (!shown || marking) return; if (drawing) { remember('bk-ink', name); lit(); return }
+    const r = sel; if (!r?.startContainer.isConnected || !r.endContainer.isConnected) { if (!kind) { bar('hint', 'Select some words first, then press a colour.'); brief(4000) } return }
+    remember('bk-ink', name); marking = true; showMark(); const s = iframe.contentDocument.getSelection(), all = parts(r); let done = 0;
+    for (const p of all) {
+      const n = known.size; picked = tidy(p.toString()); s.removeAllRanges(); s.addRange(p); bus.dispatch('editingaction', { source: iframe.contentWindow, name: 'highlightSelection' });
+      for (let i = 0; i < 60 && known.size === n && !closed; i++) { await new Promise(f => setTimeout(f, 16)); if (!closed) check() } if (closed) return; if (known.size > n) done++;
+    }
+    marking = false; pressing = 0; s.removeAllRanges(); sel = null; draw(false); iframe.contentWindow.focus(); if (done < all.length || !done) { bar('hint', 'Those words couldn’t be marked. Try selecting them again.'); brief(6000) }
+  }
+  inks.replaceChildren(...Object.entries(INKS).map(([name, hex], i) => { const b = button('', () => ink(name)); b.dataset.ink = name; b.style.setProperty('--ink', hex); b.title = `${name} (${i + 1})`; b.setAttribute('aria-label', name); b.setAttribute('aria-keyshortcuts', i + 1); return b }));
+  inks.onpointerdown = () => { if (sel) pressing = Date.now() }; inks.onmousedown = e => e.preventDefault(); // the page keeps the focus, and with it the selection
 
   /* ---------- highlights ---------- */
   const storage = () => app.pdfDocument.annotationStorage, saved = () => { try { return storage().serializable?.map || new Map() } catch (e) { return new Map() } };
@@ -184,7 +210,7 @@ export function openReader(o) {
       for (const x of ['id', 'isClone', 'popup', 'popupRef', 'comment', 'structTreeParentId']) delete h[x];
       made = uid(h); h.text = ''; known.set(made, h); tell(h); words(made, picked);
     }
-    if (!made) return; const ink = recall('bk-ink', ''); if (INKS[ink] && ink !== 'Yellow') colour(made, ink); ticks(); draw(false); showMark(made, true);
+    if (!made) return; last = made; if (inkNow() !== 'Yellow') colour(made, inkNow()); ticks(); if (!marking) draw(false);
   }
   function words(k, sel) { // the words under it, from its shape; the selection has better spacing when it's the same words
     const h = known.get(k); app.pdfDocument.getPage(h.pageIndex + 1).then(p => textUnder(p, h)).then(t => { if (!t || !known.has(k) || known.get(k).text) return; if (sel.length < t.length * 1.3 && sel.length > t.length * .7 && sel.includes(t.slice(8, 24))) t = sel; change(k, { text: t }); if (open === k) $('#rMark q')?.replaceChildren(t) }).catch(() => {});
@@ -205,14 +231,14 @@ export function openReader(o) {
   }
   // a small sheet for one highlight: its note, colour, and removing it. Notes are saved as you type
   const sheet = $('#rMark'); let open = '', writeT = 0, write = null;
-  function showMark(k = '', fresh) {
-    if (write) { clearTimeout(writeT); write() } write = null; const was = open; open = k; sheet.hidden = !k; sheet.dataset.fresh = fresh ? 1 : ''; for (const x of [was, k]) if (x) mend(+x.split(':')[0] + 1); if (!k) return;
+  function showMark(k = '') {
+    if (write) { clearTimeout(writeT); write() } write = null; const was = open; open = k; sheet.hidden = !k; for (const x of [was, k]) if (x) mend(+x.split(':')[0] + 1); if (!k) return;
     bare(false); showToc(false); const h = known.get(k), t = make('textarea'), row = make('div', 'inks'), acts = make('div', 'racts'); t.value = h.note || ''; t.rows = 2; t.maxLength = 4000; t.placeholder = 'Add a note'; t.setAttribute('aria-label', 'Your note on this highlight');
     const keep = () => { write = null; const v = t.value.trim(); if (known.has(k) && (known.get(k).note || '') !== v) change(k, { note: v }) }; t.oninput = () => { write = keep; clearTimeout(writeT); writeT = setTimeout(keep, 500) }; t.onfocus = () => sheet.classList.add('writing'); t.onblur = () => sheet.classList.remove('writing');
     const paint = () => row.replaceChildren(...Object.entries(INKS).map(([name, hex]) => { const b = button('', () => { colour(k, name); remember('bk-ink', name); paint(); row.children[Object.keys(INKS).indexOf(name)].focus() }); b.style.setProperty('--ink', hex); b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', String(known.get(k).color) === String(rgb(hex))); return b })); paint();
     if (h.text) acts.append(button('Copy', e => navigator.clipboard.writeText(`“${known.get(k).text}”\n${o.title}, page ${h.pageIndex + 1}`).then(() => e.target.textContent = 'Copied', () => {})));
     acts.append(button('Remove', () => remove(k)), button('Done', () => { showMark(); iframe.contentWindow.focus() }, 'go'));
-    const q = make('q', '', h.text || (fresh ? 'Marked' : `Marked on page ${h.pageIndex + 1}`)); sheet.replaceChildren(q, t, row, acts); sheet.setAttribute('aria-label', 'Highlight on page ' + (h.pageIndex + 1));
+    const q = make('q', '', h.text || `Marked on page ${h.pageIndex + 1}`); sheet.replaceChildren(q, t, row, acts); sheet.setAttribute('aria-label', 'Highlight on page ' + (h.pageIndex + 1));
   }
   const boxesOf = h => { const q = h.quadPoints || [], l = []; for (let i = 0; i + 7 < q.length; i += 8) { const xs = [q[i], q[i + 2], q[i + 4], q[i + 6]], ys = [q[i + 1], q[i + 3], q[i + 5], q[i + 7]]; l.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]) } return l.length ? l : [h.rect] };
   function under(e) { // the highlight at a tap or click
@@ -242,10 +268,12 @@ export function openReader(o) {
     if (e.detail?.source !== iframe.contentWindow) return;
     document.removeEventListener('webviewerloaded', onLoaded);
     const opts = iframe.contentWindow.PDFViewerApplicationOptions;
-    for (const [k, v] of Object.entries({ defaultUrl: '', disableHistory: true, viewOnLoad: 1, enableScripting: false, enableHighlightFloatingButton: true, enableComment: false, isEvalSupported: false, externalLinkTarget: 2 })) opts.set(k, v);
-    const d = iframe.contentDocument, l = d.createElement('link'), v = d.documentElement.style; l.rel = 'stylesheet'; l.href = new URL('../css/reader.css?v=5', import.meta.url).href; d.head.append(l);
+    for (const [k, v] of Object.entries({ defaultUrl: '', disableHistory: true, viewOnLoad: 1, enableScripting: false, enableHighlightFloatingButton: false, enableComment: false, isEvalSupported: false, externalLinkTarget: 2 })) opts.set(k, v);
+    const d = iframe.contentDocument, v = d.documentElement.style, bars = new iframe.contentWindow.CSSStyleSheet();
+    bars.replaceSync('#toolbarContainer,#sidebarContainer,#viewsManager,#secondaryToolbar,.editorParamsToolbar{display:none!important}#viewerContainer{inset:0!important}'); d.adoptedStyleSheets = [...d.adoptedStyleSheets, bars]; // the viewer's own bars never show, even if the stylesheet is late or can't be fetched
+    const css = n => { const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/reader.css?v=6', import.meta.url).href; l.onerror = () => { l.remove(); if (n < 6 && !closed) setTimeout(css, 1000 * n, n + 1) }; d.head.append(l) }; css(1);
     v.setProperty('--room', o.room); v.setProperty('--accent', o.accent); d.documentElement.dataset.paper = paper;
-    d.addEventListener('selectionchange', () => { const t = tidy(d.getSelection()?.toString()); if (t) picked = t });
+    d.addEventListener('selectionchange', () => { const t = tidy(d.getSelection()?.toString()); if (t && !marking) picked = t; if (!marking) selected() });
   };
   document.addEventListener('webviewerloaded', onLoaded);
 
@@ -258,7 +286,7 @@ export function openReader(o) {
   const sheetBusy = () => box.contains(document.activeElement) && document.activeElement !== box && document.activeElement !== iframe;
   const toRect = () => { if (o.look?.rect) { landed = Date.now(); const v = view(page), [, y] = v.viewport.convertToViewportPoint(0, o.look.rect[3]); pv.container.scrollTop = v.div.offsetTop + y - pad() - 90 } };
   async function scanned() { // a book of pictures: say so once, since selecting does nothing
-    if (o.scan === undefined) { const n = count(), at = [...new Set([page, .3, .5, .7, .85].map(x => x < 1 ? Math.ceil(n * x) : x))]; try { for (const p of at) if ((await (await app.pdfDocument.getPage(p)).getTextContent()).items.some(i => i.str?.trim())) return } catch (e) { return } scan = true; o.onScan?.() }
+    if (o.scan === undefined) { const n = count(), at = [...new Set([page, .3, .5, .7, .85].map(x => x < 1 ? Math.ceil(n * x) : x))]; try { for (const p of at) if ((await (await app.pdfDocument.getPage(p)).getTextContent()).items.some(i => i.str?.trim())) return } catch (e) { return } scan = true; o.onScan?.() } lit();
     if (closed || recall('bk-scan-' + o.id) || looking) return; bar('scan', 'This book is a scan, so its words can’t be selected or searched.', button('Draw a highlight', () => draw(true)), button('OK', () => bar())); remember('bk-scan-' + o.id, 1);
   }
 
@@ -275,7 +303,7 @@ export function openReader(o) {
     bus.on('documentinit', async () => { box.classList.toggle('slim', slim.matches); if (slim.matches) { trim = await measure().catch(() => null); if (closed) return; resize(false) } land(page, o.look ? 0 : place.y); placed = true; show() });
     bus.on('pagerendered', ({ pageNumber: n }) => { show(); mend(n); own(n) });
     bus.on('pagechanging', ({ pageNumber: n }) => turned(n));
-    bus.on('annotationeditormodechanged', ({ mode }) => { if (root()) root().dataset.draw = mode === HIGHLIGHT; if (mode === HIGHLIGHT && !drawing) setTimeout(() => { if (closed) return; check(); if (!drawing) putDown() }, 700) });
+    bus.on('annotationeditormodechanged', ({ mode }) => { if (root()) root().dataset.draw = mode === HIGHLIGHT; if (mode === HIGHLIGHT && !drawing) setTimeout(() => { if (closed || marking) return; check(); if (!drawing) putDown() }, 700) });
     for (const ev of ['editingstateschanged', 'annotationeditormodechanged']) bus.on(ev, () => { clearTimeout(checkT); checkT = setTimeout(check, 120) });
     bus.on('scalechanging', ({ scale, presetValue }) => { if (root()) root().dataset.fit = !!fit && Math.abs(scale - fit) < .01; if (shown && !slim.matches) remember('bk-zoom', presetValue || Math.round(scale * 100)) });
     bus.on('updatefindmatchescount', found); bus.on('updatefindcontrolstate', found);
@@ -304,7 +332,8 @@ export function openReader(o) {
       if (e.key === 'Escape') { stop(); if (!back()) o.onLeave?.() }
       else if (cmd && k === 'f' || k === '/' && !cmd) { stop(); openFind() }
       else if (cmd && k === 'g' || k === 'f3') { stop(); if (findBar.hidden) openFind(); else seek('again', e.shiftKey) }
-      else if (cmd && k === 'z') { stop(); if (kind === 'gone') strip.querySelector('button').click(); else if (open) remove(open) }
+      else if (cmd && k === 'z') { stop(); if (kind === 'gone') strip.querySelector('button').click(); else if (open) remove(open); else if (known.has(last)) remove(last) }
+      else if (!cmd && !e.altKey && /^[1-5]$/.test(k) && (sel || drawing)) { stop(); ink(Object.keys(INKS)[k - 1]) }
       else if ((k === 'delete' || k === 'backspace') && open) { stop(); remove(open) }
       else if (k === 'f4' || cmd && k === 'o' || !cmd && /^[hrs]$/.test(k)) stop(); // the viewer's own shortcuts for things that aren't here
     }, true);
@@ -315,7 +344,7 @@ export function openReader(o) {
   iframe.src = VIEWER + '#zoom=' + encodeURIComponent(slim.matches ? 'page-width' : recall('bk-zoom', 'auto')); // a comfortable size until you choose your own
 
   function back() {
-    if (look.matches(':popover-open')) hideView(); else if (drawing) draw(false); else if (open) { showMark(); iframe.contentWindow.focus() } else if (!tocBox.hidden) { showToc(false); $('#rTocB').focus() } else if (!findBar.hidden) closeFind(); else return false;
+    if (look.matches(':popover-open')) hideView(); else if (drawing) draw(false); else if (sel) { iframe.contentDocument.getSelection().removeAllRanges(); sel = null; lit() } else if (open) { showMark(); iframe.contentWindow.focus() } else if (!tocBox.hidden) { showToc(false); $('#rTocB').focus() } else if (!findBar.hidden) closeFind(); else return false;
     return true;
   }
   function close() {
@@ -324,10 +353,10 @@ export function openReader(o) {
     document.removeEventListener('visibilitychange', seen); document.removeEventListener('webviewerloaded', onLoaded); removeEventListener('resize', resized);
     const total = count(), stay = looking;
     try { app?.close?.() } catch (e) {}
-    $('#rFrame').replaceChildren(); rail.replaceChildren(); $('#rFoot').hidden = findBar.hidden = true; $('#rFindB').setAttribute('aria-expanded', false); bar(); box.classList.remove('bare'); current = null;
+    $('#rFrame').replaceChildren(); rail.replaceChildren(); inks.className = ''; $('#rFoot').hidden = findBar.hidden = true; $('#rFindB').setAttribute('aria-expanded', false); bar(); box.classList.remove('bare'); current = null;
     o.onClose?.({ left: stay ? null : clock.left(), end: !stay && shown && total > 1 && page >= total - 1 });
   }
-  bar(); showMark(); tocBox.hidden = true; box.classList.toggle('slim', slim.matches); box.classList.remove('bare');
+  bar(); showMark(); lit(); tocBox.hidden = true; box.classList.toggle('slim', slim.matches); box.classList.remove('bare');
   current = {
     id: o.id, close, back, find: openFind, flush() { clock.tick(); if (write) write(); try { check() } catch (e) {} save() },
     offer(n) { if (looking || n === page || !shown) return; bar('other', '', button(`Go to page ${n}, where another device is`, () => { quiet = true; land(n); place = { page: n, y: 0 }; quiet = false; bar() }), button('Stay here', () => { o.onPlace?.(page, spot()); bar() })) },

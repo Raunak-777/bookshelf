@@ -10,8 +10,8 @@
 <meta name="theme-color" content="#22313b">
 <meta name="description" content="A private library that opens on the page you last read, and keeps your place and highlights in your own Google Drive.">
 <link rel="preload" href="fonts/literata-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/fonts.css?v=5">
-<link rel="stylesheet" href="css/home.css?v=5">
+<link rel="stylesheet" href="css/fonts.css?v=6">
+<link rel="stylesheet" href="css/home.css?v=6">
 </head>
 <body>
 <header id="hero">
@@ -61,9 +61,9 @@
   <div id="rTop">
     <div class="rdh"><button type="button" id="rClose" title="Back to your books (Esc)">Close<span class="full"> book</span></button><b id="rTitle"></b><button type="button" id="rTocB" aria-expanded="false" aria-controls="rToc">Contents</button><button type="button" id="rFindB" aria-expanded="false" aria-controls="rFind">Find</button><button type="button" id="rViewB" popovertarget="rView">Display</button><button type="button" id="rSave" aria-live="polite"></button></div>
     <form id="rFind" hidden role="search"><input id="rFindIn" type="search" placeholder="Find in this book" aria-label="Find in this book" autocomplete="off"><span id="rFindSay" role="status"></span><button type="button" id="rFindP">Previous</button><button type="button" id="rFindN">Next</button><button type="button" id="rFindX">Done</button></form>
-    <div id="rBack" hidden role="status"></div>
   </div>
-  <div class="rbody"><div id="rFrame"></div><div id="rHold"><img alt="" hidden><p id="rMsg" role="status"></p></div><nav id="rToc" hidden aria-label="Contents"></nav><section id="rMark" hidden></section></div>
+  <div id="rInks" role="group" aria-label="Highlight the selected words"></div>
+  <div class="rbody"><div id="rFrame"></div><div id="rHold"><img alt="" hidden><p id="rMsg" role="status"></p></div><nav id="rToc" hidden aria-label="Contents"></nav><section id="rMark" hidden></section><div id="rBack" hidden role="status"></div></div>
   <div id="rView" popover>
     <div role="group" aria-label="Size"><button type="button" data-size="-1">Smaller</button><button type="button" data-size="1">Larger</button></div>
     <div role="group" aria-label="Paper colour"><button type="button" data-paper="white">White</button><button type="button" data-paper="cream">Cream</button><button type="button" data-paper="night">Night</button></div>
@@ -114,6 +114,6 @@
 <input type="file" id="fPdfFile" accept="application/pdf,.pdf" hidden><input type="file" id="fOcFile" accept="image/*" hidden>
 <input type="file" id="grFile" accept=".csv,text/csv" hidden><input type="file" id="impFile" accept=".json,application/json,text/plain" hidden>
 <input type="file" id="dirFile" webkitdirectory multiple hidden>
-<script type="module" src="js/app.js?v=5"></script>
+<script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

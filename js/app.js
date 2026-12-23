@@ -1,11 +1,11 @@
 // The home page: the book you're in at the top, the rest in piles below.
-import * as lib from './store.js?v=5';
-import { openReader as openPdf, readerOpen, readerBook, closeReader as closePdf, flushReader, offerPage, findInBook, readerBack } from './reader.js?v=5';
-import { applyMarks, refit, mergeMarks, textUnder, uid } from './marks.js?v=5';
-import { openDoc, picture, harvest, outline, cutting } from './pages.js?v=5';
-import * as words from './search.js?v=5';
-import { showNotebook, drawNotebook, marksOf } from './notebook.js?v=5';
-import { drawRecord } from './record.js?v=5';
+import * as lib from './store.js?v=6';
+import { openReader as openPdf, readerOpen, readerBook, closeReader as closePdf, flushReader, offerPage, findInBook, readerBack } from './reader.js?v=6';
+import { applyMarks, refit, mergeMarks, textUnder, uid } from './marks.js?v=6';
+import { openDoc, picture, harvest, outline, cutting } from './pages.js?v=6';
+import * as words from './search.js?v=6';
+import { showNotebook, drawNotebook, marksOf } from './notebook.js?v=6';
+import { drawRecord } from './record.js?v=6';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };

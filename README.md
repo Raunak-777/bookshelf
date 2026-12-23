@@ -4,7 +4,7 @@ A private online library. It opens on the page you last reached, in the colour o
 
 - **Site:** static files on GitHub Pages. This repository holds code only, with no books or personal data.
 - **Storage:** your Google Drive (`My Bookshelf` folder). The site uses the narrow `drive.file` permission, so it can see only the files it created.
-- **Reader:** [PDF.js](https://github.com/mozilla/pdf.js) (Mozilla's viewer, Apache 2.0) in `viewer/`, with the site's own controls on top: contents, find, paper colour, highlights with notes. On a phone the page margins are trimmed and the bars hide while you scroll.
+- **Reader:** [PDF.js](https://github.com/mozilla/pdf.js) (Mozilla's viewer, Apache 2.0) in `viewer/`, with the site's own controls on top: contents, find, paper colour, highlights with notes (select words, then press a colour in the top bar or a key from 1 to 5). On a phone the page margins are trimmed and the bars hide while you scroll.
 
 Setup: see [SETUP.md](SETUP.md).
 
@@ -46,7 +46,7 @@ Then open http://localhost:8765. With no client ID in `js/config.js`, the shelf 
 Every `?v=` number in `index.html`, `privacy.html`, `css/` and `js/` must be the same: bump them all together. Two different numbers would load `store.js` twice, each with its own copy of the shelf.
 
 ```bash
-sed -i '' 's/?v=5/?v=6/g' index.html privacy.html js/*.js
+sed -i '' 's/?v=6/?v=7/g' index.html privacy.html js/*.js
 ```
 
 If you replace `viewer/`, change `VIEWER` in `sw.js` too.
