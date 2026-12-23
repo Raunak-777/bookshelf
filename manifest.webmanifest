@@ -1,0 +1,15 @@
+{
+  "name": "My Bookshelf",
+  "short_name": "Bookshelf",
+  "description": "A private library that opens on the page you last read.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "minimal-ui",
+  "background_color": "#22313b",
+  "theme_color": "#22313b",
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

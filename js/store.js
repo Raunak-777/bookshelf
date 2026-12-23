@@ -4,6 +4,7 @@
 // instantly and works offline; changes sync to Drive in the background.
 // Without a client ID: this browser only (IndexedDB).
 import { CONFIG } from './config.js';
+import { mergeMarks } from './marks.js?v=5';
 
 const DATA_NAME = 'bookshelf-data.json';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -27,7 +28,7 @@ function db() {
 async function idb(store, op, ...a) {
   const d = await db();
   return new Promise((res, rej) => {
-    const t = d.transaction(store, op === 'get' ? 'readonly' : 'readwrite'), q = t.objectStore(store)[op](...a);
+    const t = d.transaction(store, op.startsWith('get') ? 'readonly' : 'readwrite'), q = t.objectStore(store)[op](...a);
     q.onsuccess = () => res(q.result);
     q.onerror = () => rej(q.error);
   });
@@ -47,9 +48,9 @@ export const getStatus = () => status;
 // doc = { v:1, books:[book...], removed:{id:time} }
 // every book carries t:{m,p,h}: when its details (m), page (p) and highlights (h) last changed
 const now = () => Date.now();
-const GROUPS = { p: ['page'], h: ['hl'] };
+const GROUPS = { p: ['page', 'y'], h: ['hl', 'hd'] };
 const pick = (b, keys) => keys.map(k => JSON.stringify(b[k] ?? null)).join('|');
-const metaOf = b => { const { t, page, hl, rt, ...rest } = b; return JSON.stringify(Object.keys(rest).sort().map(k => [k, rest[k]])) };
+const metaOf = b => { const { t, page, y, hl, hd, rt, ...rest } = b; return JSON.stringify(Object.keys(rest).sort().map(k => [k, rest[k]])) };
 
 let doc = { v: 1, books: [], removed: {} };
 let snap = new Map(); // id -> {m,p,h} strings as last saved, to see what changed
@@ -64,7 +65,8 @@ function stamp(books) {
     ids.add(b.id);
     b.t = { m: 0, p: 0, h: 0, ...(b.t || {}) };
     const s = snap.get(b.id);
-    if (!s) { b.t.m = b.t.m || t; b.t.p = b.t.p || t; b.t.h = b.t.h || t; continue }
+    if (!s) { if (doc.removed[b.id]) b.t.m = Math.max(t, doc.removed[b.id] + 1); // put back after being deleted: newer than the deletion, so it stays
+      b.t.m = b.t.m || t; b.t.p = b.t.p || t; b.t.h = b.t.h || t; continue }
     if (s.m !== metaOf(b)) b.t.m = t;
     if (s.p !== pick(b, GROUPS.p)) b.t.p = t;
     if (s.h !== pick(b, GROUPS.h)) b.t.h = t;
@@ -102,6 +104,8 @@ function mergeBook(x, y) {
     keys.forEach(k => base[k] = src[k]);
     base.t[g] = Math.max(tx[g] || 0, ty[g] || 0);
   }
+  // highlights made on two devices are both kept, whichever was saved last
+  const k = mergeMarks(x, y); base.hl = k.hl; if (Object.keys(k.hd).length) base.hd = k.hd; else delete base.hd;
   const rt = mergeTime(x.rt, y.rt); if (rt) base.rt = rt;
   return base;
 }
@@ -255,6 +259,13 @@ async function sync() {
 }
 function schedule(ms) { clearTimeout(pushT); pushT = setTimeout(sync, ms) }
 
+// two tabs open at once: each hears the other's changes, so neither saves over them
+const tabs = globalThis.BroadcastChannel && globalThis.document ? new BroadcastChannel('bookshelf') : null;
+if (tabs) tabs.onmessage = e => {
+  if (!Array.isArray(e.data?.books)) return; const merged = merge(doc, e.data);
+  if (!same(merged.books, doc.books)) { doc = merged; snapshot(); kvSet('doc', doc); changeFn(doc.books) } else doc = merged;
+};
+
 /* ---------- public API ---------- */
 
 // Opens the shelf. Returns the books saved on this device (shown at once);
@@ -314,7 +325,7 @@ export async function signOut() {
   const clean = !dirty;
   try { if (token) google.accounts.oauth2.revoke(token, () => {}) } catch (e) {}
   token = null; tokenExp = 0; ready = false;
-  try { localStorage.removeItem('bk-token'); localStorage.removeItem('bk-consented') } catch (e) {}
+  try { localStorage.removeItem('bk-token'); localStorage.removeItem('bk-consented'); if (clean) localStorage.removeItem('bk-was') } catch (e) {}
   if (clean) { await idb('kv', 'clear').catch(() => {}); await idb('files', 'clear').catch(() => {}) }
   setStatus('signin');
   return clean;
@@ -327,7 +338,7 @@ export function saveBooks(books) {
   // keep the app's objects in step with the timestamps
   books.forEach((b, i) => b.t = doc.books[i].t);
   snapshot();
-  kvSet('doc', doc);
+  kvSet('doc', doc); tabs?.postMessage(doc);
   if (mode === 'drive') { dirty = true; saveGen++; kvSet('dirty', true); if (status !== 'signin') { setStatus('saving'); schedule(1200) } }
 }
 export function flush() { if (mode === 'drive' && dirty) { clearTimeout(pushT); return sync() } }
@@ -378,8 +389,54 @@ export function getFile(id) {
 }
 // how big a file is in Drive, without downloading it
 export async function fileSize(id) { return +(await (await api(`${API}/files/${id}?fields=size`)).json()).size }
+
+/* ---------- opening a book a piece at a time ---------- */
+export const KEEP = 150e6; // books up to this size are also kept on this device
+const PIECE = 4e6, pause = ms => new Promise(r => setTimeout(r, ms)), sources = new Map();
+const fromBlob = blob => ({ size: blob.size, kept: true, read: async (b, e) => new Uint8Array(await blob.slice(b, e).arrayBuffer()) });
+// { size, kept, read(from, to) }. A book that isn't on this device opens straight from Drive, fetching the pages
+// you look at, while the rest is saved here in the background.
+export async function openSource(id) {
+  const hit = await idb('files', 'get', id).catch(() => null);
+  if (hit) return fromBlob(hit);
+  if (mode === 'local') throw new Error('This file is not in this browser.');
+  if (sources.has(id)) return sources.get(id);
+  const size = await fileSize(id);
+  if (!(size > PIECE)) return fromBlob(await getFile(id));
+  const url = `${API}/files/${id}?alt=media`, parts = []; let whole = null, wait = null;
+  const part = async (b, e) => {
+    for (let tries = 0; ;) {
+      if (whole) return whole.slice(b, e);
+      try {
+        const r = await api(url, { headers: { Range: `bytes=${b}-${e - 1}` } }), got = await r.blob();
+        if (got.size === e - b) return got;
+        if (got.size === size) { whole = got; continue } // the range was ignored: the whole file came back
+        throw new Error('part of the file is missing');
+      } catch (x) {
+        if (x instanceof AuthError) { while (!tokenValid()) await pause(1000) } // carries on once signed in again
+        else if (++tries > 4) throw x; else await pause(1000 * tries);
+      }
+    }
+  };
+  const src = { size, kept: false, async read(b, e) {
+    const from = Math.floor(b / PIECE), to = Math.floor((e - 1) / PIECE), have = []; for (let i = from; i <= to; i++) have.push(parts[i]);
+    const blob = whole ? whole.slice(b, e) : have.every(Boolean) ? new Blob(have).slice(b - from * PIECE, e - from * PIECE) : await part(b, e);
+    return new Uint8Array(await blob.arrayBuffer());
+  },
+  // saves the whole book here; resolves when it's done
+  keep(onProgress) { return wait ??= (async () => {
+    for (let b = 0, i = 0; b < size && !whole; b += PIECE, i++) { parts[i] = await part(b, Math.min(b + PIECE, size)); src.done = Math.min(1, (b + PIECE) / size); src.onProgress?.(src.done) }
+    whole ??= new Blob(parts, { type: 'application/pdf' }); parts.length = 0;
+    await idb('files', 'put', whole, id); src.kept = true; sources.delete(id); keptFn(id);
+  })().catch(e => { wait = null; sources.delete(id); throw e }) } };
+  sources.set(id, src); return src;
+}
+let keptFn = () => {}; export function onKept(fn) { keptFn = fn }
+export async function keptFiles() { return new Set(await idb('files', 'getAllKeys').catch(() => [])) }
+export const dropFile = id => idb('files', 'delete', id).catch(() => {});
+
 // small things kept on this device only, such as a picture of the page you're on
-export const cacheGet = kvGet, cacheSet = kvSet, cacheDel = k => idb('kv', 'delete', k).catch(() => {});
+export const cacheGet = kvGet, cacheSet = kvSet, cacheDel = k => idb('kv', 'delete', k).catch(() => {}), cacheKeys = () => idb('kv', 'getAllKeys').catch(() => []);
 export async function hasFile(id) { return !!(await idb('files', 'get', id).catch(() => null)) }
 // moves a file to the Drive bin (recoverable there for 30 days) and drops the cached copy
 export async function trashFile(id) {

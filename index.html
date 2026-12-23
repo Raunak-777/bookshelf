@@ -5,15 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My Bookshelf</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath fill=%22%2317493a%22 d=%22M5 21h22v7H5z%22/%3E%3Cpath fill=%22%23f5a70c%22 d=%22M3 13h21v7H3z%22/%3E%3Cpath fill=%22%23c2261d%22 d=%22M7 5h21v7H7z%22/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&family=Literata:opsz,wght@7..72,400..600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/home.css?v=4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<meta name="theme-color" content="#22313b">
+<meta name="description" content="A private library that opens on the page you last read, and keeps your place and highlights in your own Google Drive.">
+<link rel="preload" href="fonts/literata-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css?v=5">
+<link rel="stylesheet" href="css/home.css?v=5">
 </head>
 <body>
 <header id="hero">
   <div class="top">
     <span class="name">My Bookshelf</span>
+    <button type="button" id="notesBtn" hidden>Highlights</button>
     <button type="button" id="sync" hidden></button>
     <button type="button" id="addBtn">Add a book</button>
     <button type="button" id="menuBtn" popovertarget="menu">Menu</button>
@@ -22,26 +26,57 @@
   <div class="foot" id="foot" hidden><div class="line"><p id="say"></p><p id="week"></p></div><div class="strip" id="strip" aria-hidden="true"></div></div>
 </header>
 <div id="menu" popover>
+  <button type="button" data-do="notes">Highlights</button>
+  <button type="button" data-do="add">Add a book</button>
   <button type="button" data-do="folder">Add books from a folder</button>
-  <button type="button" data-do="gr">Import a Goodreads export</button>
-  <button type="button" data-do="import">Import a shelf file</button>
-  <button type="button" data-do="export">Export a shelf file</button>
+  <button type="button" data-do="keep" id="keepAll">Put every book on this device</button>
+  <button type="button" data-do="gr">Add books from Goodreads</button>
+  <button type="button" data-do="export">Save a backup</button>
+  <button type="button" data-do="import">Restore a backup</button>
+  <button type="button" data-do="bin" id="binB">Deleted books</button>
   <button type="button" data-do="account" id="acct" hidden></button>
 </div>
-<main id="piles" hidden>
+<main id="main">
+<section id="quote" hidden aria-label="Something you marked"></section>
+<section id="piles" hidden>
   <div class="ph">
     <h2 id="phead">What’s left to read</h2>
     <div class="who" id="who" role="group" aria-label="Which books"></div>
-    <input id="find" type="search" placeholder="Find a book or author" aria-label="Find a book or author">
+    <input id="find" type="search" placeholder="Search titles and pages" aria-label="Search titles, authors and the pages of your books">
   </div>
+  <div id="inside" hidden></div>
   <div id="floors"></div>
+</section>
+<section id="record" hidden></section>
 </main>
 <aside id="card" aria-label="Book" inert></aside>
 
-<div id="rdM" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
-  <div class="rdh"><button type="button" id="rClose" title="Back to your books (Esc)">Close book</button><b id="rTitle"></b><button type="button" id="rSave" aria-live="polite"></button></div>
-  <div class="rbody"><div id="rFrame"></div><div id="rHold"><img alt="" hidden><p id="rMsg"></p></div></div>
+<div id="notes" hidden role="dialog" aria-modal="true" aria-labelledby="nHead">
+  <div class="nh"><button type="button" id="nClose">Back to your books</button><h1 id="nHead">What you’ve marked</h1>
+    <div class="nt" id="nAll"><input id="nFind" type="search" placeholder="Search your highlights" aria-label="Search your highlights"><button type="button" id="nSave">Save as a text file</button></div></div>
+  <div class="nb"><nav id="nBooks" aria-label="Books with highlights"></nav><div id="nList"></div></div>
 </div>
+
+<div id="rdM" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle" tabindex="-1">
+  <div id="rTop">
+    <div class="rdh"><button type="button" id="rClose" title="Back to your books (Esc)">Close<span class="full"> book</span></button><b id="rTitle"></b><button type="button" id="rTocB" aria-expanded="false" aria-controls="rToc">Contents</button><button type="button" id="rFindB" aria-expanded="false" aria-controls="rFind">Find</button><button type="button" id="rViewB" popovertarget="rView">Display</button><button type="button" id="rSave" aria-live="polite"></button></div>
+    <form id="rFind" hidden role="search"><input id="rFindIn" type="search" placeholder="Find in this book" aria-label="Find in this book" autocomplete="off"><span id="rFindSay" role="status"></span><button type="button" id="rFindP">Previous</button><button type="button" id="rFindN">Next</button><button type="button" id="rFindX">Done</button></form>
+    <div id="rBack" hidden role="status"></div>
+  </div>
+  <div class="rbody"><div id="rFrame"></div><div id="rHold"><img alt="" hidden><p id="rMsg" role="status"></p></div><nav id="rToc" hidden aria-label="Contents"></nav><section id="rMark" hidden></section></div>
+  <div id="rView" popover>
+    <div role="group" aria-label="Size"><button type="button" data-size="-1">Smaller</button><button type="button" data-size="1">Larger</button></div>
+    <div role="group" aria-label="Paper colour"><button type="button" data-paper="white">White</button><button type="button" data-paper="cream">Cream</button><button type="button" data-paper="night">Night</button></div>
+    <button type="button" data-do="draw">Draw a highlight</button><button type="button" data-do="print">Print</button><button type="button" data-do="save">Save the PDF</button>
+  </div>
+  <div id="rFoot" hidden><div id="rRail" aria-hidden="true"></div><p id="rWhere"></p><p id="rLeft"></p></div>
+</div>
+
+<dialog id="keepM" aria-labelledby="kHead"><form id="keepF">
+  <h2 id="kHead">Put every book on this device</h2>
+  <p id="kSay"></p>
+  <div class="acts"><button type="button" data-close>Cancel</button><button type="submit" class="go" id="kGo">Download</button></div>
+</form></dialog>
 
 <dialog id="formM" aria-labelledby="fHead"><form id="form" novalidate>
   <h2 id="fHead">Add a book</h2>
@@ -50,24 +85,35 @@
   <div class="two eq"><label>Category<input id="fCat" list="catList" autocomplete="off" placeholder="Choose or type a new one"></label><label>Recommended by<input id="fRec" autocomplete="off" placeholder="Name · Phase 1: Learn to test"></label></div>
   <datalist id="catList"></datalist>
   <div class="file"><span><b>PDF</b><span id="fPdfSum"></span></span><button type="button" id="fPdfUp"></button><button type="button" id="fPdfOff">Remove</button></div>
+  <p id="fPdfNote" role="status"></p>
   <div class="file"><img id="fOc" alt="" hidden><span><b>Cover</b><span id="fOcSum"></span></span><button type="button" id="fOcUp"></button><button type="button" id="fOcOff">Remove</button></div>
   <label>Review<textarea id="fReview" rows="3"></textarea></label>
+  <p id="fTwin" role="alert" hidden></p>
   <div class="acts"><button type="button" id="fDelete">Delete book</button><button type="button" data-close>Cancel</button><button type="submit" class="go" id="fSave"></button></div>
 </form></dialog>
 
 <dialog id="impM" aria-labelledby="iHead"><form id="impF">
-  <h2 id="iHead">Import a shelf file</h2>
-  <p>Choose the file you exported, or paste its text. Books already here are kept, and matching ones are updated.</p>
+  <h2 id="iHead">Restore a backup</h2>
+  <p>Choose a backup file you saved, or paste its text. Books already here are kept, and matching ones are updated.</p>
   <button type="button" id="impPick">Choose file</button>
   <label>Or paste the text<textarea id="impText" rows="6"></textarea></label>
-  <div class="acts"><button type="button" data-close>Cancel</button><button type="submit" class="go">Import</button></div>
+  <div class="acts"><button type="button" data-close>Cancel</button><button type="submit" class="go">Restore</button></div>
 </form></dialog>
 
-<div id="gate" hidden><div><h1>My Bookshelf</h1><p>Sign in to open your books. They’re kept in a folder in your own Google Drive.</p><button type="button" class="go" id="gateBtn">Sign in with Google</button><p id="gateMsg" role="alert"></p></div></div>
+<dialog id="binM" aria-labelledby="bHead"><form method="dialog">
+  <h2 id="bHead">Deleted books</h2>
+  <p>Books you delete on this device wait here for 30 days, with their highlights, notes and place.</p>
+  <ul id="bList"></ul>
+  <div class="acts"><button type="submit" class="go">Done</button></div>
+</form></dialog>
+
+<div id="gate" hidden><div class="gl"><h1>My Bookshelf</h1><p>A private library. Your books, your place in each one and your highlights stay in your own Google Drive.</p><button type="button" class="go" id="gateBtn">Sign in with Google</button><p id="gateMsg" role="alert"></p><a href="privacy.html">Privacy</a></div>
+  <ul class="gp" aria-label="What it does"><li>Opens on the page you left</li><li>Books pile up, thick as their pages</li><li>Everything you’ve marked, in one place</li><li>Search inside your books</li><li>Reads without a connection</li></ul></div>
+<div id="drop" hidden><p>Drop your PDFs to add them</p></div>
 <div id="toast" hidden role="status"><span id="tMsg"></span><button type="button" id="tUndo">Undo</button></div>
 <input type="file" id="fPdfFile" accept="application/pdf,.pdf" hidden><input type="file" id="fOcFile" accept="image/*" hidden>
 <input type="file" id="grFile" accept=".csv,text/csv" hidden><input type="file" id="impFile" accept=".json,application/json,text/plain" hidden>
 <input type="file" id="dirFile" webkitdirectory multiple hidden>
-<script type="module" src="js/app.js?v=4"></script>
+<script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
